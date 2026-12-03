@@ -10,7 +10,7 @@ public func fkMeshNode(_ mesh: FKMesh, rgb: [Float], name: String) -> SCNNode {
         let n = mesh.faceNormal(t)
         for corner in 0..<3 {
             let i = Int(mesh.indices[t * 3 + corner])
-            normals[i] = SCNVector3(normals[i].x + n.x, normals[i].y + n.y, normals[i].z + n.z)
+            normals[i] = SCNVector3(normals[i].x + CGFloat(n.x), normals[i].y + CGFloat(n.y), normals[i].z + CGFloat(n.z))
         }
     }
     let verts = mesh.positions.map { SCNVector3($0.x, $0.y, $0.z) }
