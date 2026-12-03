@@ -1,0 +1,54 @@
+name: FORGEKIT build
+
+on:
+  push:
+    paths:
+      - 'forgekit/**'
+      - '.github/workflows/forgekit-build.yml'
+  workflow_dispatch:
+
+jobs:
+  forgekit:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: FORGEKIT tests
+        run: cd forgekit && swift test
+      - name: FORGEKIT proofs and renders
+        run: cd forgekit && swift run forgekit-render out
+      - name: Audit proofs (no false lines)
+        run: |
+          cd forgekit
+          cat out/forgekit-proofs.txt
+          if grep -H ' false$' out/*.txt; then echo "proof audit failed"; exit 1; fi
+      - name: Resolve FORGEKIT version
+        id: ver
+        run: |
+          cd forgekit
+          echo "value=$(sed -n 's/^VERSION=${VERSION:-\([^}]*\)}/\1/p' scripts/make_forgekit_dmg.sh)" >> "$GITHUB_OUTPUT"
+      - name: FORGEKIT DMG
+        run: cd forgekit && scripts/make_forgekit_dmg.sh
+      - name: Verify FORGEKIT DMG
+        run: |
+          set -euo pipefail
+          cd forgekit
+          V="FORGEKIT-${{ steps.ver.outputs.value }}.dmg"
+          hdiutil verify "$V"
+          mount=$(mktemp -d)
+          hdiutil attach "$V" -nobrowse -readonly -mountpoint "$mount"
+          lipo "$mount/FORGEKIT.app/Contents/MacOS/FORGEKIT" -verify_arch arm64 x86_64
+          codesign --verify --deep --strict --verbose=4 "$mount/FORGEKIT.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$mount/FORGEKIT.app/Contents/Info.plist")" = "${{ steps.ver.outputs.value }}"
+          test -s "$mount/FORGEKIT.app/Contents/Resources/FORGEKIT.icns"
+          hdiutil detach "$mount"
+          shasum -a 256 "$V" | tee out/dmg-sha256.txt
+      - name: Upload FORGEKIT artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: forgekit-${{ steps.ver.outputs.value }}
+          path: |
+            forgekit/FORGEKIT-${{ steps.ver.outputs.value }}.dmg
+            forgekit/out/*.png
+            forgekit/out/*.txt
+            forgekit/out/*.stl
+            forgekit/out/*.minicreator
