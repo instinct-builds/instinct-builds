@@ -41,6 +41,12 @@ public func fkLathe(_ profile: [SIMD2<Float>], segments: Int = 24) -> FKMesh {
             }
         }
     }
+    // The ring order above winds inward; flip so normals face outward.
+    var t = 0
+    while t + 2 < mesh.indices.count {
+        mesh.indices.swapAt(t + 1, t + 2)
+        t += 3
+    }
     return mesh
 }
 

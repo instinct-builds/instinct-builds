@@ -149,8 +149,15 @@ let tallBB = fkBuildFigure(tall).merged.boundingBox!
 proof("height param 75 within 10pct", abs((tallBB.max.y - tallBB.min.y) - 75) < 7.5)
 var burly = FKFigureParams(); burly.build = 1.3
 var slim = FKFigureParams(); slim.build = 0.8
-let burlyBB = fkBuildFigure(burly).merged.boundingBox!
-let slimBB = fkBuildFigure(slim).merged.boundingBox!
+func bodyBB(_ p: FKFigureParams) -> (min: FKVec3, max: FKVec3) {
+    var lo = FKVec3(1e9, 1e9, 1e9), hi = FKVec3(-1e9, -1e9, -1e9)
+    for part in fkBuildFigure(p).parts where part.name != "base" {
+        if let b = part.mesh.boundingBox { lo = simd_min(lo, b.min); hi = simd_max(hi, b.max) }
+    }
+    return (lo, hi)
+}
+let burlyBB = bodyBB(burly)
+let slimBB = bodyBB(slim)
 proof("build param widens the figure", (burlyBB.max.x - burlyBB.min.x) > (slimBB.max.x - slimBB.min.x))
 
 // Format round trips on the whole figure

@@ -75,16 +75,22 @@ public func fkParseSTL(_ data: Data) throws -> FKMesh {
     return mesh
 }
 
-/// Weld vertices closer than epsilon (grid-snapped), remapping indices.
+private struct FKGridKey: Hashable {
+    var x: Int
+    var y: Int
+    var z: Int
+}
+
+/// Weld vertices that land in the same epsilon grid cell, remapping indices.
 public func fkWelded(_ mesh: FKMesh, epsilon: Float = 1e-5) -> FKMesh {
-    var map: [Int: UInt32] = [:]
+    var map: [FKGridKey: UInt32] = [:]
     var remap: [UInt32] = []
     remap.reserveCapacity(mesh.positions.count)
     var out = FKMesh()
     let inv = 1 / epsilon
     for p in mesh.positions {
-        let key = Int(p.x * inv) &* 73856093 ^ Int(p.y * inv) &* 19349663 ^ Int(p.z * inv) &* 83492791
-        if let existing = map[key], simd_distance(out.positions[Int(existing)], p) < epsilon {
+        let key = FKGridKey(x: Int((p.x * inv).rounded()), y: Int((p.y * inv).rounded()), z: Int((p.z * inv).rounded()))
+        if let existing = map[key] {
             remap.append(existing)
         } else {
             let idx = UInt32(out.positions.count)
