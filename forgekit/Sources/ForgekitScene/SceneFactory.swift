@@ -152,7 +152,7 @@ public func fkGalleryScene(_ list: [FKFigureParams], columns: Int, aspect: Float
     let spacing: Float = 40
     for (i, p) in list.enumerated() {
         let col = i % columns, row = i / columns
-        if let bb = fkAddFigure(p, to: scene, offsetX: Float(col) * spacing, offsetZ: Float(-row) * spacing) {
+        if let bb = fkAddFigure(p, to: scene, offsetX: Float(col) * spacing, offsetZ: Float(-row) * spacing * 1.7) {
             lo = simd_min(lo, bb.min); hi = simd_max(hi, bb.max)
         }
     }
@@ -172,6 +172,8 @@ public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: 
         lo = FKVec3(-8 * s, 22 * s, -8 * s); hi = FKVec3(8 * s, 38 * s, 8 * s)
     case .legwear:
         lo = FKVec3(-9 * s, 0, -8 * s); hi = FKVec3(9 * s, 18 * s, 8 * s)
+    case .mainHand, .offHand, .torso, .back:
+        lo = FKVec3(-15 * s, 6 * s, -10 * s); hi = FKVec3(15 * s, 30 * s, 10 * s)
     default:
         break
     }
