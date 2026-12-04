@@ -221,20 +221,47 @@ public func fkCRC32(_ data: Data) -> UInt32 {
     return c ^ 0xFFFFFFFF
 }
 
+#if canImport(Compression)
+/// Raw deflate (what zip method 8 stores) through Apple's Compression.
+public func fkDeflateRaw(_ data: Data) -> Data? {
+    let cap = data.count + data.count / 8 + 1024
+    var dst = [UInt8](repeating: 0, count: cap)
+    let n = data.withUnsafeBytes { src -> Int in
+        guard let sp = src.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+        return compression_encode_buffer(&dst, cap, sp, data.count, nil, COMPRESSION_ZLIB)
+    }
+    return n > 0 ? Data(dst.prefix(n)) : nil
+}
+#endif
+
 public func fkZipStored(_ files: [(name: String, data: Data)]) -> Data {
+    fkZip(files, deflate: false)
+}
+
+/// Zip writer. With deflate true (where Compression exists) entries use
+/// method 8, otherwise they are stored.
+public func fkZip(_ files: [(name: String, data: Data)], deflate: Bool) -> Data {
     var out = Data()
     var central = Data()
     for f in files {
         let nameData = Data(f.name.utf8)
         let crc = fkCRC32(f.data)
+        var method: UInt16 = 0
+        var payload = f.data
+        #if canImport(Compression)
+        if deflate, let packed = fkDeflateRaw(f.data), packed.count < f.data.count {
+            method = 8
+            payload = packed
+        }
+        #endif
         let offset = UInt32(out.count)
-        out.le32(0x04034B50); out.le16(20); out.le16(0); out.le16(0); out.le16(0); out.le16(0x21)
-        out.le32(crc); out.le32(UInt32(f.data.count)); out.le32(UInt32(f.data.count))
+        out.le32(0x04034B50); out.le16(20); out.le16(0); out.le16(method); out.le16(0); out.le16(0x21)
+        out.le32(crc); out.le32(UInt32(payload.count)); out.le32(UInt32(f.data.count))
         out.le16(UInt16(nameData.count)); out.le16(0)
-        out.append(nameData); out.append(f.data)
-        central.le32(0x02014B50); central.le16(20); central.le16(20); central.le16(0); central.le16(0)
+        out.append(nameData); out.append(payload)
+        central.le32(0x02014B50); central.le16(20); central.le16(20); central.le16(0); central.le16(method)
         central.le16(0); central.le16(0x21)
-        central.le32(crc); central.le32(UInt32(f.data.count)); central.le32(UInt32(f.data.count))
+        central.le32(crc); central.le32(UInt32(payload.count)); central.le32(UInt32(f.data.count))
         central.le16(UInt16(nameData.count)); central.le16(0); central.le16(0); central.le16(0); central.le16(0)
         central.le32(0); central.le32(offset)
         central.append(nameData)
@@ -295,7 +322,7 @@ public func fkUnzip(_ data: Data) throws -> [String: Data] {
 
 // MARK: - 3MF
 
-public func fk3MFData(_ mesh: FKMesh, name: String = "FORGEKIT") -> Data {
+public func fk3MFData(_ mesh: FKMesh, name: String = "FORGEKIT", compressed: Bool = false) -> Data {
     var model = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
     model += "<model unit=\"millimeter\" xml:lang=\"en-US\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n"
     model += "<metadata name=\"Title\">\(name)</metadata>\n<resources>\n<object id=\"1\" type=\"model\">\n<mesh>\n<vertices>\n"
@@ -307,11 +334,11 @@ public func fk3MFData(_ mesh: FKMesh, name: String = "FORGEKIT") -> Data {
     model += "</triangles>\n</mesh>\n</object>\n</resources>\n<build>\n<item objectid=\"1\"/>\n</build>\n</model>\n"
     let types = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"model\" ContentType=\"application/vnd.ms-package.3dmanufacturing-3dmodel+xml\"/></Types>"
     let rels = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Target=\"/3D/3dmodel.model\" Id=\"rel0\" Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\"/></Relationships>"
-    return fkZipStored([
+    return fkZip([
         ("[Content_Types].xml", Data(types.utf8)),
         ("_rels/.rels", Data(rels.utf8)),
         ("3D/3dmodel.model", Data(model.utf8)),
-    ])
+    ], deflate: compressed)
 }
 
 private final class ThreeMFParser: NSObject, XMLParserDelegate {

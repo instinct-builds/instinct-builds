@@ -13,6 +13,53 @@ final class DocumentModel: ObservableObject {
 
     var projectURL: URL?
 
+    /// CI hooks: FORGEKIT_DEMO=1 loads a sample build, FORGEKIT_SHOW opens a
+    /// panel (open, save, import, export) and FORGEKIT_SNAPSHOT writes a
+    /// window snapshot, so the real UI can be captured headlessly.
+    init() {
+        let env = ProcessInfo.processInfo.environment
+        if env["FORGEKIT_DEMO"] == "1" {
+            var f = FKFigureParams()
+            f.setPart("torso-plate-3", for: .torso)
+            f.setPart("headgear-horned-3", for: .headgear)
+            f.setPart("mainhand-axe-4", for: .mainHand)
+            f.setPart("offhand-kite-3", for: .offHand)
+            f.setPart("back-cloak-3", for: .back)
+            f.setPart("legwear-greaves-3", for: .legwear)
+            f.setPart("hair-braid-1", for: .hair)
+            f.poseName = "sword ready"
+            f.baseID = "base-round-32-stepped"
+            f.clothRGB = [0.55, 0.12, 0.12]
+            project.figure = f
+        }
+    }
+
+    func runCIHooks() {
+        let env = ProcessInfo.processInfo.environment
+        guard let show = env["FORGEKIT_SHOW"], !show.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
+            switch show {
+            case "open": openProject()
+            case "save": saveProject()
+            case "import": importModel()
+            case "export": exportModel()
+            default: break
+            }
+        }
+    }
+
+    func writeSnapshot(to path: String) {
+        guard let window = NSApp.windows.first(where: { $0.isVisible }), let view = window.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            status = "snapshot failed: no window"
+            return
+        }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        if let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: path))
+        }
+    }
+
     func color(_ role: FKRole) -> Color {
         let c = project.figure.color(for: role)
         return Color(.sRGB, red: Double(c[0]), green: Double(c[1]), blue: Double(c[2]))

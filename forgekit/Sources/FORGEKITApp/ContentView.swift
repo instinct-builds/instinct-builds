@@ -9,6 +9,7 @@ struct ContentView: View {
     enum Panel: String, CaseIterable, Identifiable {
         case figure = "Figure"
         case parts = "Parts"
+        case gallery = "Gallery"
         case posing = "Posing"
         case bases = "Bases"
         case materials = "Materials"
@@ -43,13 +44,26 @@ struct ContentView: View {
                 .padding(.horizontal, 10).padding(.vertical, 5)
             }
         }
-        .navigationTitle("FORGEKIT 0.2.0 (working title)")
+        .navigationTitle("FORGEKIT 0.3.0 (working title)")
+        .onAppear {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            let env = ProcessInfo.processInfo.environment
+            if let name = env["FORGEKIT_PANEL"], let panel = Panel.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) {
+                selection = panel
+            }
+            model.runCIHooks()
+            if let path = env["FORGEKIT_SNAPSHOT"], !path.isEmpty {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { model.writeSnapshot(to: path) }
+            }
+        }
     }
 
     private func icon(for panel: Panel) -> String {
         switch panel {
         case .figure: return "person.stand"
         case .parts: return "square.grid.2x2"
+        case .gallery: return "photo.on.rectangle"
         case .posing: return "figure.arms.open"
         case .bases: return "circle.hexagongrid"
         case .materials: return "paintpalette"
@@ -63,6 +77,7 @@ struct ContentView: View {
         switch selection {
         case .figure: FigurePanel()
         case .parts: PartsPanel()
+        case .gallery: GalleryPanel()
         case .posing: PosePanel()
         case .bases: BasePanel()
         case .materials: MaterialsPanel()
@@ -248,6 +263,60 @@ struct ExportPanel: View {
             Spacer()
         }
         .padding()
+    }
+}
+#endif
+
+#if os(macOS)
+struct GalleryPanel: View {
+    @EnvironmentObject var model: DocumentModel
+    @State private var slot: FKSlot = .mainHand
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Gallery").font(.headline)
+            Picker("Slot", selection: $slot) {
+                ForEach(FKSlot.allCases, id: \.rawValue) { s in Text(s.rawValue).tag(s) }
+            }
+            .labelsHidden()
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
+                    ForEach(fkParts(in: slot), id: \.id) { part in
+                        Button {
+                            model.project.figure.setPart(part.id, for: slot)
+                        } label: {
+                            VStack(spacing: 2) {
+                                ThumbnailView(partID: part.id, slot: slot)
+                                    .frame(width: 88, height: 88)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    .overlay(RoundedRectangle(cornerRadius: 6)
+                                        .stroke(model.project.figure.partID(for: slot) == part.id ? Color.accentColor : Color.clear, lineWidth: 2))
+                                Text(part.name).font(.caption2).lineLimit(1)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding()
+    }
+}
+
+struct ThumbnailView: View {
+    let partID: String
+    let slot: FKSlot
+    @State private var image: NSImage?
+
+    var body: some View {
+        Group {
+            if let image = image {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
+                Color(nsColor: .controlBackgroundColor)
+            }
+        }
+        .onAppear { if image == nil { image = ThumbnailCache.shared.thumbnail(partID: partID, slot: slot) } }
     }
 }
 #endif

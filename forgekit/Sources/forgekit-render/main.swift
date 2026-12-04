@@ -182,6 +182,22 @@ for format in FKMeshFormat.allCases {
     }
 }
 
+#if canImport(Compression)
+do {
+    let packed = fk3MFData(mesh, compressed: true)
+    let plain = fk3MFData(mesh)
+    let files = try fkUnzip(packed)
+    let back = try fkParse3MF(packed)
+    proof("3mf deflate zip is smaller than stored", packed.count < plain.count)
+    proof("3mf deflate import triangle count", back.triangleCount == mesh.triangleCount && files.count == 3)
+    let bb3 = back.boundingBox!
+    proof("3mf deflate import bounding box", max(simd_distance(bb3.min, bb.min), simd_distance(bb3.max, bb.max)) < 0.01)
+} catch {
+    print("deflate 3mf error \(error)")
+    proof("3mf deflate import triangle count", false)
+}
+#endif
+
 // Foreign-style inputs: OBJ with quads and negative indices, ASCII STL
 let objText = "v 0 0 0\nv 10 0 0\nv 10 10 0\nv 0 10 0\nf 1/1/1 2/2/1 3/3/1 4/4/1\nf -4 -3 -2\n"
 if let quad = try? fkParseOBJ(Data(objText.utf8)) {
@@ -219,7 +235,7 @@ if back != proj { print("note: strict equality differs (float text roundtrip)") 
 }
 
 // Renders: one sheet of poses, one of parts
-func renderPNG(_ sceneAndCam: (scene: SCNScene, camera: SCNNode), size: CGSize, name: String) {
+func renderPNG(_ sceneAndCam: (scene: SCNScene, camera: SCNNode), size: CGSize, name: String, minBytes: Int = 30000) {
     guard let device = MTLCreateSystemDefaultDevice() else { proof("\(name) png bytes", false); return }
     let r = SCNRenderer(device: device, options: nil)
     r.scene = sceneAndCam.scene
@@ -228,7 +244,7 @@ func renderPNG(_ sceneAndCam: (scene: SCNScene, camera: SCNNode), size: CGSize, 
     if let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
        let png = rep.representation(using: .png, properties: [:]) {
         try? png.write(to: URL(fileURLWithPath: "\(outDir)/\(name).png"))
-        proof("\(name) png bytes", png.count > 30000)
+        proof("\(name) png bytes", png.count > minBytes)
     } else { proof("\(name) png bytes", false) }
 }
 let poseNames = ["idle", "sword ready", "overhead strike", "cast overhead", "run", "crouch", "kneel right", "jump"]
@@ -237,7 +253,7 @@ for n in poseNames {
     var pp = FKFigureParams(); pp.poseName = n; pp.setPart("headgear-helm-2", for: .headgear)
     poseSheet.append(pp)
 }
-renderPNG(fkGalleryScene(poseSheet, columns: 4), size: CGSize(width: 1800, height: 1000), name: "forgekit-poses-sheet")
+renderPNG(fkGalleryScene(poseSheet, columns: 4), size: CGSize(width: 1800, height: 900), name: "forgekit-poses-sheet")
 var partSheet: [FKFigureParams] = []
 let combos: [(String, String, String, String, String, String)] = [
     ("torso-plate-3", "headgear-horned-3", "mainhand-axe-4", "offhand-kite-3", "back-cloak-3", "legwear-greaves-3"),
@@ -260,7 +276,13 @@ for (i, c) in combos.enumerated() {
     pp.clothRGB = [[0.55, 0.12, 0.12], [0.22, 0.18, 0.55], [0.15, 0.40, 0.20], [0.40, 0.40, 0.45]][i % 4]
     partSheet.append(pp)
 }
-renderPNG(fkGalleryScene(partSheet, columns: 4), size: CGSize(width: 1800, height: 1000), name: "forgekit-parts-sheet")
+renderPNG(fkGalleryScene(partSheet, columns: 4), size: CGSize(width: 1800, height: 900), name: "forgekit-parts-sheet")
+for id in ["mainhand-sword-2", "offhand-kite-2", "headgear-crown-2", "hair-braid-1", "back-wings-2", "back-cloak-3", "torso-plate-2", "legwear-greaves-2"] {
+    guard let def = fkPart(id: id) else { proof("thumb part exists \(id)", false); continue }
+    var tp = FKFigureParams()
+    tp.setPart(id, for: def.slot)
+    renderPNG(fkThumbnailScene(tp, slot: def.slot), size: CGSize(width: 256, height: 256), name: "forgekit-thumb-\(id)", minBytes: 4000)
+}
 
 // Real Metal render of the scene.
 let (scene, camera) = fkFigureScene(params)

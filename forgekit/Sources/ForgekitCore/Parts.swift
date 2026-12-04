@@ -87,8 +87,11 @@ private func makeHair() -> [FKPartDef] {
                              pieces: [piece(.head, cap, .hair)]))
         // Long hair: cap plus a tapered fall behind the head
         let fall = fkTapered(1.2 * f, 3.0 * f, 6.0 + 1.5 * f).transformed(fkTranslation(0, 0.4, -2.7))
+        let lockL = fkCapsule(4.0 + f, 0.8).transformed(fkTranslation(-3.1 * f, 1.2, 0.2))
+        let lockR = fkCapsule(4.0 + f, 0.8).transformed(fkTranslation(3.1 * f, 1.2, 0.2))
         out.append(FKPartDef(id: "hair-long-\(k)", slot: .hair, name: "Long \(name)", family: "long",
-                             pieces: [piece(.head, cap, .hair), piece(.head, fall, .hair)]))
+                             pieces: [piece(.head, cap, .hair), piece(.head, fall, .hair),
+                                      piece(.head, lockL, .hair), piece(.head, lockR, .hair)]))
         // Mohawk
         let strip = fkBox(0.9, 1.6 + 0.8 * f, 5.2 * f).transformed(fkTranslation(0, 6.0, -0.2))
         out.append(FKPartDef(id: "hair-mohawk-\(k)", slot: .hair, name: "Mohawk \(name)", family: "mohawk",
@@ -101,6 +104,18 @@ private func makeHair() -> [FKPartDef] {
         let tail = fkCapsule(5.0 + 1.2 * f, 0.9 * f).transformed(fkRotationX(degrees: 25) * fkTranslation(0, 1.4, -4.0))
         out.append(FKPartDef(id: "hair-pony-\(k)", slot: .hair, name: "Ponytail \(name)", family: "ponytail",
                              pieces: [piece(.head, cap, .hair), piece(.head, tail, .hair)]))
+        // Braid: cap plus a chain of beads down the back
+        var braidPieces: [FKPartPiece] = [piece(.head, cap, .hair)]
+        for j in 0..<5 {
+            let bead = fkSphere(0.85 * f - 0.06 * Float(j), segments: 10, rings: 6)
+                .transformed(fkTranslation(0, 2.6 - 1.5 * Float(j), -3.3 - 0.35 * Float(j)))
+            braidPieces.append(piece(.head, bead, .hair))
+        }
+        out.append(FKPartDef(id: "hair-braid-\(k)", slot: .hair, name: "Braid \(name)", family: "braid", pieces: braidPieces))
+        // Swept: cap with a heavy fringe over one brow
+        let fringe = fkSphere(1.9 * f, segments: 12, rings: 8).transformed(fkTranslation(1.6, 4.6, 2.2) * fkScale(1.5, 0.7, 1.0))
+        out.append(FKPartDef(id: "hair-swept-\(k)", slot: .hair, name: "Swept \(name)", family: "swept",
+                             pieces: [piece(.head, cap, .hair), piece(.head, fringe, .hair)]))
         // Shaggy: two tufts over the cap
         let tuft = fkSphere(1.5 * f, segments: 10, rings: 6)
         let t1 = tuft.transformed(fkTranslation(-2.4 * f, 3.4, 1.8))
@@ -386,10 +401,17 @@ private func makeBack() -> [FKPartDef] {
     var out: [FKPartDef] = [FKPartDef(id: "back-none", slot: .back, name: "Nothing", family: "none", pieces: [])]
     for k in 0..<6 {
         let len = lerp(5.0, 16.0, k, 6)
-        let cloak = fkTapered(2.4 + 0.25 * Float(k), 4.2, len).transformed(fkScale(1.0, 1.0, 0.18) * fkTranslation(0, 9.0 - len / 2, 0))
-        let cloak2 = cloak.transformed(fkTranslation(0, 0, -3.6))
+        let upperLen = len * 0.45, lowerLen = len * 0.55
+        // Three stacked panels that widen and flare away from the back.
+        let upper = fkTapered(3.0 + 0.2 * Float(k), 4.0, upperLen).transformed(fkScale(1.0, 1.0, 0.16))
+            .transformed(fkTranslation(0, 9.0 - upperLen / 2, -3.5))
+        let lower = fkTapered(4.0, 5.4 + 0.25 * Float(k), lowerLen).transformed(fkScale(1.0, 1.0, 0.16))
+            .transformed(fkRotationX(degrees: -7) * fkTranslation(0, 9.0 - upperLen - lowerLen / 2, -3.7))
+        let collar = fkTorus(3.1, 0.55, segments: 18, tubeSegments: 6).transformed(fkTranslation(0, 10.0, -0.2))
+        let clasp = fkSphere(0.55, segments: 10, rings: 6).transformed(fkTranslation(0, 9.6, 2.9))
         out.append(FKPartDef(id: "back-cloak-\(k)", slot: .back, name: "Cloak \(roman(k))", family: "cloak",
-                             pieces: [piece(.chest, cloak2, .cloth)]))
+                             pieces: [piece(.chest, upper, .cloth), piece(.chest, lower, .cloth),
+                                      piece(.chest, collar, .cloth), piece(.chest, clasp, .accent)]))
     }
     for k in 0..<4 {
         let l = lerp(7.0, 10.0, k, 4)
@@ -410,9 +432,16 @@ private func makeBack() -> [FKPartDef] {
     }
     for k in 0..<4 {
         let span = lerp(7.0, 14.0, k, 4)
-        let wing = fkBox(span, 0.35, 4.5).transformed(fkTranslation(span / 2, 0, 0))
-        let right = wing.transformed(fkTranslation(1.2, 8.0, -3.4) * fkRotationZ(degrees: 35))
-        let left = wing.transformed(fkRotationY(degrees: 180)).transformed(fkTranslation(-1.2, 8.0, -3.4) * fkRotationZ(degrees: -35))
+        // Feathered wing: a fan of tapered blades from the shoulder blade.
+        var wing = FKMesh()
+        for i in 0..<5 {
+            let fi = Float(i)
+            let len = span * (1.0 - 0.09 * fi)
+            let blade = fkBox(len, 0.28, 1.5 - 0.12 * fi).transformed(fkTranslation(len / 2, 0, 0))
+            wing.append(blade, transform: fkRotationZ(degrees: 12 + 14 * fi) * fkTranslation(0, 0, 0.35 * fi))
+        }
+        let right = wing.transformed(fkTranslation(1.4, 6.5, -3.6) * fkRotationY(degrees: 12))
+        let left = wing.transformed(fkRotationY(degrees: 180)).transformed(fkTranslation(-1.4, 6.5, -3.6) * fkRotationY(degrees: -12))
         out.append(FKPartDef(id: "back-wings-\(k)", slot: .back, name: "Wings \(roman(k))", family: "wings",
                              pieces: [piece(.chest, right, .accent), piece(.chest, left, .accent)]))
     }

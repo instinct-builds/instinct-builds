@@ -84,6 +84,28 @@ public func fkFrameCamera(min lo: FKVec3, max hi: FKVec3, in scene: SCNScene) ->
     return camera
 }
 
+/// Camera for a wide contact sheet: looks from the front and a little above,
+/// distance chosen from the box width, height and depth so it fills the frame.
+public func fkFrameWide(min lo: FKVec3, max hi: FKVec3, in scene: SCNScene, aspect: Float) -> SCNNode {
+    let center = (lo + hi) / 2
+    let hx = (hi.x - lo.x) / 2, hy = (hi.y - lo.y) / 2, hz = (hi.z - lo.z) / 2
+    let fov: Float = 30
+    let t = tanf(fov * .pi / 360)
+    let dir = simd_normalize(FKVec3(0.0, 0.42, 1.0))
+    // Height seen at distance d is 2*d*t; width is that times aspect. Depth adds to the distance.
+    let dist = max(hx / (t * aspect), (hy + hz * 0.45) / t) * 1.08 + hz
+    let pos = center + dir * dist
+    let camera = SCNNode()
+    camera.camera = SCNCamera()
+    camera.camera?.fieldOfView = CGFloat(fov)
+    camera.camera?.zNear = Double(dist) * 0.02
+    camera.camera?.zFar = Double(dist) * 8
+    camera.position = SCNVector3(pos.x, pos.y, pos.z)
+    camera.look(at: SCNVector3(center.x, center.y, center.z))
+    scene.rootNode.addChildNode(camera)
+    return camera
+}
+
 /// Adds a figure (offset in X, mm) and returns its bounding box.
 @discardableResult
 public func fkAddFigure(_ params: FKFigureParams, to scene: SCNScene, offsetX: Float = 0, offsetZ: Float = 0) -> (min: FKVec3, max: FKVec3)? {
@@ -124,15 +146,34 @@ public func fkProjectScene(_ project: FKProject) -> (scene: SCNScene, camera: SC
 }
 
 /// A contact-sheet scene: figures laid out on a grid (mm spacing).
-public func fkGalleryScene(_ list: [FKFigureParams], columns: Int) -> (scene: SCNScene, camera: SCNNode) {
+public func fkGalleryScene(_ list: [FKFigureParams], columns: Int, aspect: Float = 1.8) -> (scene: SCNScene, camera: SCNNode) {
     let scene = SCNScene()
     var lo = FKVec3(1e9, 1e9, 1e9), hi = FKVec3(-1e9, -1e9, -1e9)
-    let spacing: Float = 48
+    let spacing: Float = 40
     for (i, p) in list.enumerated() {
         let col = i % columns, row = i / columns
         if let bb = fkAddFigure(p, to: scene, offsetX: Float(col) * spacing, offsetZ: Float(-row) * spacing) {
             lo = simd_min(lo, bb.min); hi = simd_max(hi, bb.max)
         }
+    }
+    let camera = fkFrameWide(min: lo, max: hi, in: scene, aspect: aspect)
+    fkAddLights(scene, size: CGFloat(simd_length(hi - lo) / 2), center: SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2))
+    return (scene, camera)
+}
+/// Thumbnail scene for a catalog slot: whole figure for body slots, close-up
+/// for head and leg slots.
+public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: SCNScene, camera: SCNNode) {
+    let scene = SCNScene()
+    let bb = fkAddFigure(params, to: scene) ?? (FKVec3(-20, 0, -20), FKVec3(20, 40, 20))
+    let s = params.heightMM / 32
+    var lo = bb.min, hi = bb.max
+    switch slot {
+    case .head, .hair, .headgear:
+        lo = FKVec3(-8 * s, 22 * s, -8 * s); hi = FKVec3(8 * s, 38 * s, 8 * s)
+    case .legwear:
+        lo = FKVec3(-9 * s, 0, -8 * s); hi = FKVec3(9 * s, 18 * s, 8 * s)
+    default:
+        break
     }
     let camera = fkFrameCamera(min: lo, max: hi, in: scene)
     fkAddLights(scene, size: CGFloat(simd_length(hi - lo) / 2), center: SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2))

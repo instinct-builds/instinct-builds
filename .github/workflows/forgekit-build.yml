@@ -6,14 +6,14 @@ on:
       - 'forgekit/**'
       - '.github/workflows/forgekit-build.yml'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner label
+        default: macos-15
 
 jobs:
   forgekit:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ github.event.inputs.runner || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
       - name: FORGEKIT tests
@@ -46,15 +46,36 @@ jobs:
           test -s "$mount/FORGEKIT.app/Contents/Resources/FORGEKIT.icns"
           hdiutil detach "$mount"
           shasum -a 256 "$V" | tee out/dmg-sha256.txt
+      - name: Launch app and capture real UI screenshots
+        continue-on-error: true
+        run: |
+          cd forgekit
+          swift build -c release --product forgekit
+          BIN="$(swift build -c release --product forgekit --show-bin-path)/forgekit"
+          mkdir -p out
+          for spec in parts: gallery: posing: export:open export:save; do
+            panel="${spec%%:*}"; show="${spec##*:}"
+            tag="$panel${show:+-$show}"
+            FORGEKIT_PANEL="$panel" FORGEKIT_DEMO=1 FORGEKIT_SHOW="$show" FORGEKIT_SNAPSHOT="$PWD/out/ui-$tag-inapp.png" "$BIN" > "out/ui-$tag.log" 2>&1 &
+            PID=$!
+            sleep 12
+            screencapture -x "out/ui-$tag.png" || echo "screencapture failed for $tag"
+            kill "$PID" 2>/dev/null || true
+            wait "$PID" 2>/dev/null || true
+          done
+          ls -la out | grep ui- || true
       - name: Upload FORGEKIT artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           if-no-files-found: warn
-          name: forgekit-${{ matrix.os }}-${{ steps.ver.outputs.value }}
+          name: forgekit-${{ steps.ver.outputs.value }}
           path: |
             forgekit/FORGEKIT-${{ steps.ver.outputs.value }}.dmg
             forgekit/out/*.png
             forgekit/out/*.txt
             forgekit/out/*.stl
             forgekit/out/*.minicreator
+            forgekit/out/*.3mf
+            forgekit/out/*.glb
+            forgekit/out/*.obj
