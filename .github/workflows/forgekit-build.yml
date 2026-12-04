@@ -9,7 +9,11 @@ on:
 
 jobs:
   forgekit:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: FORGEKIT tests
@@ -47,7 +51,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           if-no-files-found: warn
-          name: forgekit-${{ steps.ver.outputs.value }}
+          name: forgekit-${{ matrix.os }}-${{ steps.ver.outputs.value }}
           path: |
             forgekit/FORGEKIT-${{ steps.ver.outputs.value }}.dmg
             forgekit/out/*.png
