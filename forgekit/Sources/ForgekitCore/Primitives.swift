@@ -112,3 +112,47 @@ public func fkTapered(_ r0: Float, _ r1: Float, _ height: Float, segments: Int =
     ]
     return fkLathe(profile, segments: segments)
 }
+
+/// Closed cone (base radius r at -h/2, apex at +h/2).
+public func fkCone(_ radius: Float, _ height: Float, segments: Int = 14) -> FKMesh {
+    let h = height / 2
+    let profile: [SIMD2<Float>] = [
+        SIMD2<Float>(0, -h), SIMD2<Float>(radius, -h), SIMD2<Float>(0, h),
+    ]
+    return fkLathe(profile, segments: segments)
+}
+
+/// Closed torus around the Y axis: ring radius R, tube radius r.
+public func fkTorus(_ ringRadius: Float, _ tubeRadius: Float, segments: Int = 20, tubeSegments: Int = 8) -> FKMesh {
+    var m = FKMesh()
+    for i in 0..<segments {
+        let u = Float(i) / Float(segments) * 2 * .pi
+        for j in 0..<tubeSegments {
+            let v = Float(j) / Float(tubeSegments) * 2 * .pi
+            let rr = ringRadius + tubeRadius * cosf(v)
+            m.positions.append(FKVec3(rr * cosf(u), tubeRadius * sinf(v), rr * sinf(u)))
+        }
+    }
+    func idx(_ i: Int, _ j: Int) -> UInt32 {
+        UInt32((i % segments) * tubeSegments + (j % tubeSegments))
+    }
+    for i in 0..<segments {
+        for j in 0..<tubeSegments {
+            m.indices += [idx(i, j), idx(i, j + 1), idx(i + 1, j)]
+            m.indices += [idx(i + 1, j), idx(i, j + 1), idx(i + 1, j + 1)]
+        }
+    }
+    return m
+}
+
+/// Signed volume (positive when triangle winding faces outward).
+public func fkVolume(_ mesh: FKMesh) -> Float {
+    var v: Float = 0
+    for t in 0..<mesh.triangleCount {
+        let a = mesh.positions[Int(mesh.indices[t * 3])]
+        let b = mesh.positions[Int(mesh.indices[t * 3 + 1])]
+        let c = mesh.positions[Int(mesh.indices[t * 3 + 2])]
+        v += simd_dot(a, simd_cross(b, c)) / 6
+    }
+    return v
+}

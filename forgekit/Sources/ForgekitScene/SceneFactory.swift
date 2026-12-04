@@ -1,6 +1,7 @@
 #if canImport(SceneKit)
 import Foundation
 import SceneKit
+import simd
 import ForgekitCore
 
 /// SCNGeometry from an FKMesh with flat-averaged vertex normals.
@@ -38,22 +39,7 @@ public func fkMeshNode(_ mesh: FKMesh, rgb: [Float], name: String) -> SCNNode {
     return node
 }
 
-/// The figure scene used by the app viewport and by headless proof renders.
-public func fkFigureScene(_ params: FKFigureParams) -> (scene: SCNScene, camera: SCNNode) {
-    let scene = SCNScene()
-    let built = fkBuildFigure(params)
-    for part in built.parts {
-        scene.rootNode.addChildNode(fkMeshNode(part.mesh, rgb: part.colorRGB, name: part.name))
-    }
-
-    let camera = SCNNode()
-    camera.camera = SCNCamera()
-    camera.camera?.fieldOfView = 32
-    let h = CGFloat(params.heightMM)
-    camera.position = SCNVector3(x: h * 1.5, y: h * 0.85, z: h * 1.9)
-    camera.look(at: SCNVector3(0, Float(h) * 0.5, 0))
-    scene.rootNode.addChildNode(camera)
-
+private func fkAddLights(_ scene: SCNScene, size: CGFloat, center: SCNVector3) {
     let key = SCNNode()
     key.light = SCNLight()
     key.light?.type = .directional
@@ -66,7 +52,7 @@ public func fkFigureScene(_ params: FKFigureParams) -> (scene: SCNScene, camera:
     fill.light = SCNLight()
     fill.light?.type = .omni
     fill.light?.intensity = 220
-    fill.position = SCNVector3(x: -h * 1.4, y: h * 1.2, z: -h * 1.2)
+    fill.position = SCNVector3(x: center.x - size * 1.4, y: center.y + size * 1.2, z: center.z - size * 1.2)
     scene.rootNode.addChildNode(fill)
 
     let ambient = SCNNode()
@@ -77,6 +63,79 @@ public func fkFigureScene(_ params: FKFigureParams) -> (scene: SCNScene, camera:
     scene.rootNode.addChildNode(ambient)
 
     scene.background.contents = NSColor(calibratedRed: 0.09, green: 0.10, blue: 0.13, alpha: 1)
+}
+
+/// Camera framed on a bounding box.
+public func fkFrameCamera(min lo: FKVec3, max hi: FKVec3, in scene: SCNScene) -> SCNNode {
+    let center = (lo + hi) / 2
+    let radius = max(simd_length(hi - lo) / 2, 1)
+    let fov: Float = 32
+    let dist = radius / sinf(fov * .pi / 360) * 1.05
+    let dir = simd_normalize(FKVec3(0.55, 0.32, 0.77))
+    let pos = center + dir * dist
+    let camera = SCNNode()
+    camera.camera = SCNCamera()
+    camera.camera?.fieldOfView = CGFloat(fov)
+    camera.camera?.zNear = Double(dist) * 0.02
+    camera.camera?.zFar = Double(dist) * 8
+    camera.position = SCNVector3(pos.x, pos.y, pos.z)
+    camera.look(at: SCNVector3(center.x, center.y, center.z))
+    scene.rootNode.addChildNode(camera)
+    return camera
+}
+
+/// Adds a figure (offset in X, mm) and returns its bounding box.
+@discardableResult
+public func fkAddFigure(_ params: FKFigureParams, to scene: SCNScene, offsetX: Float = 0, offsetZ: Float = 0) -> (min: FKVec3, max: FKVec3)? {
+    let built = fkBuildFigure(params)
+    let container = SCNNode()
+    container.name = "figure"
+    container.position = SCNVector3(offsetX, 0, offsetZ)
+    for part in built.parts {
+        container.addChildNode(fkMeshNode(part.mesh, rgb: part.colorRGB, name: part.name))
+    }
+    scene.rootNode.addChildNode(container)
+    guard let bb = built.merged.boundingBox else { return nil }
+    return (bb.min + FKVec3(offsetX, 0, offsetZ), bb.max + FKVec3(offsetX, 0, offsetZ))
+}
+
+/// The figure scene used by headless proof renders.
+public func fkFigureScene(_ params: FKFigureParams) -> (scene: SCNScene, camera: SCNNode) {
+    let scene = SCNScene()
+    let bb = fkAddFigure(params, to: scene) ?? (FKVec3(-20, 0, -20), FKVec3(20, 40, 20))
+    let camera = fkFrameCamera(min: bb.min, max: bb.max, in: scene)
+    fkAddLights(scene, size: CGFloat(params.heightMM), center: SCNVector3(0, params.heightMM / 2, 0))
+    return (scene, camera)
+}
+
+/// Full project scene: the figure plus imported parts.
+public func fkProjectScene(_ project: FKProject) -> (scene: SCNScene, camera: SCNNode) {
+    let scene = SCNScene()
+    var lo = FKVec3(-20, 0, -20), hi = FKVec3(20, 40, 20)
+    if let bb = fkAddFigure(project.figure, to: scene) { lo = bb.min; hi = bb.max }
+    for part in project.importedParts {
+        let m = part.placedMesh
+        scene.rootNode.addChildNode(fkMeshNode(m, rgb: part.colorRGB, name: "import-" + part.name))
+        if let bb = m.boundingBox { lo = simd_min(lo, bb.min); hi = simd_max(hi, bb.max) }
+    }
+    let camera = fkFrameCamera(min: lo, max: hi, in: scene)
+    fkAddLights(scene, size: CGFloat(simd_length(hi - lo) / 2), center: SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2))
+    return (scene, camera)
+}
+
+/// A contact-sheet scene: figures laid out on a grid (mm spacing).
+public func fkGalleryScene(_ list: [FKFigureParams], columns: Int) -> (scene: SCNScene, camera: SCNNode) {
+    let scene = SCNScene()
+    var lo = FKVec3(1e9, 1e9, 1e9), hi = FKVec3(-1e9, -1e9, -1e9)
+    let spacing: Float = 48
+    for (i, p) in list.enumerated() {
+        let col = i % columns, row = i / columns
+        if let bb = fkAddFigure(p, to: scene, offsetX: Float(col) * spacing, offsetZ: Float(-row) * spacing) {
+            lo = simd_min(lo, bb.min); hi = simd_max(hi, bb.max)
+        }
+    }
+    let camera = fkFrameCamera(min: lo, max: hi, in: scene)
+    fkAddLights(scene, size: CGFloat(simd_length(hi - lo) / 2), center: SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2))
     return (scene, camera)
 }
 #endif

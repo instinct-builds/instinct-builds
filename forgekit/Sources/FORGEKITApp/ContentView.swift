@@ -2,10 +2,9 @@
 import SwiftUI
 import ForgekitCore
 
-/// Working-title shell: real 3D viewport up front, milestone panels beside it.
-/// Panel depth grows per milestone; the viewport is live from 0.1.0.
 struct ContentView: View {
-    @State private var selection: Panel? = .figure
+    @EnvironmentObject var model: DocumentModel
+    @State private var selection: Panel? = .parts
 
     enum Panel: String, CaseIterable, Identifiable {
         case figure = "Figure"
@@ -21,23 +20,30 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(Panel.allCases, selection: $selection) { panel in
-                Label(panel.rawValue, systemImage: icon(for: panel))
-                    .tag(panel)
+                Label(panel.rawValue, systemImage: icon(for: panel)).tag(panel)
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
+            .navigationSplitViewColumnWidth(min: 170, ideal: 190)
         } detail: {
-            HStack(spacing: 0) {
-                ViewportView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    ViewportView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Divider()
+                    panelView
+                        .frame(width: 340)
+                        .frame(maxHeight: .infinity)
+                        .background(Color(nsColor: .underPageBackgroundColor))
+                }
                 Divider()
-                panelView
-                    .frame(width: 300)
-                    .frame(maxHeight: .infinity)
-                    .background(Color(nsColor: .underPageBackgroundColor))
+                HStack {
+                    Text(model.status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer()
+                }
+                .padding(.horizontal, 10).padding(.vertical, 5)
             }
         }
-        .navigationTitle("FORGEKIT 0.1.0 (working title)")
+        .navigationTitle("FORGEKIT 0.2.0 (working title)")
     }
 
     private func icon(for panel: Panel) -> String {
@@ -55,38 +61,190 @@ struct ContentView: View {
     @ViewBuilder
     private var panelView: some View {
         switch selection {
-        case .figure:
-            FigurePanel()
-        case .none:
-            Text("Select a panel").foregroundStyle(.secondary).padding()
-        case .some(let panel):
-            VStack(alignment: .leading, spacing: 12) {
-                Text(panel.rawValue).font(.headline)
-                Text("Arrives in a later milestone. The figure, STL export, print checks and this viewport are live now.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            .padding()
+        case .figure: FigurePanel()
+        case .parts: PartsPanel()
+        case .posing: PosePanel()
+        case .bases: BasePanel()
+        case .materials: MaterialsPanel()
+        case .importModels: ImportPanel()
+        case .export: ExportPanel()
+        case .none: Text("Select a panel").foregroundStyle(.secondary).padding()
         }
     }
 }
 
-/// Live figure controls wired into the core builder from day one.
 struct FigurePanel: View {
-    @State private var height: Double = 32
-    @State private var build: Double = 1.0
-
+    @EnvironmentObject var model: DocumentModel
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Figure").font(.headline)
-            LabeledContent("Height", value: "\(Int(height)) mm")
-            Slider(value: $height, in: 28...75, step: 1)
-            LabeledContent("Build", value: String(format: "%.2f", build))
-            Slider(value: $build, in: 0.8...1.3)
-            Text("Changes apply on export in this milestone; live re-sculpt lands with the parts library.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            LabeledContent("Height", value: "\(Int(model.project.figure.heightMM)) mm")
+            Slider(value: Binding(get: { Double(model.project.figure.heightMM) },
+                                  set: { model.project.figure.heightMM = Float($0) }), in: 28...75, step: 1)
+            LabeledContent("Build", value: String(format: "%.2f", model.project.figure.build))
+            Slider(value: Binding(get: { Double(model.project.figure.build) },
+                                  set: { model.project.figure.build = Float($0) }), in: 0.8...1.3)
+            HStack {
+                ForEach(fkStandardScalesMM, id: \.self) { mm in
+                    Button("\(Int(mm))") { model.project.figure.heightMM = mm }
+                }
+            }
+            Text("Standard scales in mm. Height and build apply live.")
+                .font(.caption).foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding()
+    }
+}
+
+struct PartsPanel: View {
+    @EnvironmentObject var model: DocumentModel
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Parts").font(.headline)
+                ForEach(FKSlot.allCases, id: \.rawValue) { slot in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label(for: slot)).font(.caption).foregroundStyle(.secondary)
+                        Picker("", selection: Binding(
+                            get: { model.project.figure.partID(for: slot) },
+                            set: { model.project.figure.setPart($0, for: slot) })) {
+                            ForEach(fkParts(in: slot), id: \.id) { part in
+                                Text(part.name).tag(part.id)
+                            }
+                        }
+                        .labelsHidden()
+                    }
+                }
+            }
+            .padding()
+        }
+    }
+
+    private func label(for slot: FKSlot) -> String {
+        switch slot {
+        case .head: return "Head"
+        case .hair: return "Hair"
+        case .headgear: return "Headgear"
+        case .torso: return "Outfit"
+        case .legwear: return "Legwear"
+        case .mainHand: return "Main hand"
+        case .offHand: return "Off hand"
+        case .back: return "Back"
+        }
+    }
+}
+
+struct PosePanel: View {
+    @EnvironmentObject var model: DocumentModel
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text("Poses (\(fkPoseCatalog.count))").font(.headline).padding([.top, .horizontal])
+            List(fkPoseCatalog, id: \.name, selection: Binding<String?>(
+                get: { model.project.figure.poseName },
+                set: { if let n = $0 { model.project.figure.poseName = n } })) { pose in
+                Text(pose.name.capitalized).tag(pose.name)
+            }
+        }
+    }
+}
+
+struct BasePanel: View {
+    @EnvironmentObject var model: DocumentModel
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text("Bases (\(fkBaseCatalog.count))").font(.headline).padding([.top, .horizontal])
+            List(fkBaseCatalog, id: \.id, selection: Binding<String?>(
+                get: { model.project.figure.baseID },
+                set: { if let n = $0 { model.project.figure.baseID = n } })) { base in
+                Text(base.name).tag(base.id)
+            }
+        }
+    }
+}
+
+struct MaterialsPanel: View {
+    @EnvironmentObject var model: DocumentModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Materials").font(.headline)
+            row("Skin", .skin)
+            row("Cloth", .cloth)
+            row("Leather", .leather)
+            row("Metal", .metal)
+            row("Accent", .accent)
+            row("Hair", .hair)
+            Spacer()
+        }
+        .padding()
+    }
+
+    private func row(_ title: String, _ role: FKRole) -> some View {
+        ColorPicker(title, selection: Binding(get: { model.color(role) }, set: { model.setColor(role, $0) }),
+                    supportsOpacity: false)
+    }
+}
+
+struct ImportPanel: View {
+    @EnvironmentObject var model: DocumentModel
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Import").font(.headline)
+                Text("STL, OBJ, GLB and 3MF models load as extra parts. Each is centered, sized to about 20 mm and placed beside the figure.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Import model…") { model.importModel() }
+                ForEach(Array(model.project.importedParts.enumerated()), id: \.offset) { index, part in
+                    GroupBox(part.name) {
+                        VStack(alignment: .leading) {
+                            slider("Scale", Binding(get: { Double(model.project.importedParts[index].scale) },
+                                                    set: { model.project.importedParts[index].scale = Float($0) }), 0.05...6)
+                            ForEach(0..<3, id: \.self) { axis in
+                                slider("Move \(["X", "Y", "Z"][axis])", Binding(
+                                    get: { Double(model.project.importedParts[index].translation[axis]) },
+                                    set: { model.project.importedParts[index].translation[axis] = Float($0) }), -60...60)
+                            }
+                            ForEach(0..<3, id: \.self) { axis in
+                                slider("Rotate \(["X", "Y", "Z"][axis])", Binding(
+                                    get: { Double(model.project.importedParts[index].rotationDegrees[axis]) },
+                                    set: { model.project.importedParts[index].rotationDegrees[axis] = Float($0) }), -180...180)
+                            }
+                            Button("Remove") { model.project.importedParts.remove(at: index) }
+                        }
+                    }
+                }
+            }
+            .padding()
+        }
+    }
+
+    private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
+        HStack {
+            Text(title).font(.caption).frame(width: 70, alignment: .leading)
+            Slider(value: value, in: range)
+        }
+    }
+}
+
+struct ExportPanel: View {
+    @EnvironmentObject var model: DocumentModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Export").font(.headline)
+            Picker("Format", selection: $model.exportFormat) {
+                ForEach(FKMeshFormat.allCases, id: \.rawValue) { f in Text(f.rawValue.uppercased()).tag(f) }
+            }
+            .pickerStyle(.segmented)
+            LabeledContent("Print height", value: "\(Int(model.targetScaleMM)) mm")
+            Slider(value: Binding(get: { Double(model.targetScaleMM) }, set: { model.targetScaleMM = Float($0) }), in: 20...150, step: 1)
+            Button("Export model…") { model.exportModel() }
+            Divider()
+            Text("Project").font(.subheadline)
+            HStack {
+                Button("Open…") { model.openProject() }
+                Button("Save…") { model.saveProject() }
+            }
+            Text("The project file embeds imported models.").font(.caption).foregroundStyle(.secondary)
             Spacer()
         }
         .padding()
