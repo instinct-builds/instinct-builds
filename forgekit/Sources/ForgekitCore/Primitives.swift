@@ -151,14 +151,17 @@ public func fkTorus(_ ringRadius: Float, _ tubeRadius: Float, segments: Int = 20
     return m
 }
 
-/// Signed volume (positive when triangle winding faces outward).
+/// Signed volume (positive when triangle winding faces outward), summed
+/// about the mesh's own bounding-box center to keep Float error small.
 public func fkVolume(_ mesh: FKMesh) -> Float {
+    guard let bb = mesh.boundingBox else { return 0 }
+    let c = (bb.min + bb.max) / 2
     var v: Float = 0
     for t in 0..<mesh.triangleCount {
-        let a = mesh.positions[Int(mesh.indices[t * 3])]
-        let b = mesh.positions[Int(mesh.indices[t * 3 + 1])]
-        let c = mesh.positions[Int(mesh.indices[t * 3 + 2])]
-        v += simd_dot(a, simd_cross(b, c)) / 6
+        let a = mesh.positions[Int(mesh.indices[t * 3])] - c
+        let b = mesh.positions[Int(mesh.indices[t * 3 + 1])] - c
+        let d = mesh.positions[Int(mesh.indices[t * 3 + 2])] - c
+        v += simd_dot(a, simd_cross(b, d)) / 6
     }
     return v
 }

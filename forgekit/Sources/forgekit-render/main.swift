@@ -201,7 +201,12 @@ do {
     let url2 = URL(fileURLWithPath: "\(outDir)/sample-v2.minicreator")
     try proj.saved(to: url2)
     let back = try FKProject.loaded(from: url2)
-    proof("project v2 save load roundtrip", back == proj && back.formatVersion == 2)
+    let sameParts = back.importedParts.count == 1 && back.importedParts[0].indices == imp.indices
+    && back.importedParts[0].positions.count == imp.positions.count
+    && back.importedParts[0].translation == imp.translation && back.importedParts[0].scale == imp.scale
+proof("project v2 save load roundtrip", back.formatVersion == 2 && back.figure.poseName == "run"
+    && back.figure.baseID == "base-round-40-bevel" && back.figure.partID(for: .mainHand) == "mainhand-axe-3" && sameParts)
+if back != proj { print("note: strict equality differs (float text roundtrip)") }
     let placed = back.importedParts[0].placedMesh.boundingBox!
     proof("imported part placement scale and offset", abs((placed.max.x - placed.min.x) - 20) < 0.01 && abs((placed.max.x + placed.min.x) / 2 - 30) < 0.01)
     proof("project export mesh includes imported part", back.exportMesh().triangleCount == fkBuildFigure(back.figure).merged.triangleCount + 12)

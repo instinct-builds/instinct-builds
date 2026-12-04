@@ -43,8 +43,10 @@ jobs:
           hdiutil detach "$mount"
           shasum -a 256 "$V" | tee out/dmg-sha256.txt
       - name: Upload FORGEKIT artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: warn
           name: forgekit-${{ steps.ver.outputs.value }}
           path: |
             forgekit/FORGEKIT-${{ steps.ver.outputs.value }}.dmg
