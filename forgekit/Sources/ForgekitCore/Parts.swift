@@ -411,7 +411,7 @@ private func makeBack() -> [FKPartDef] {
         let clasp = fkSphere(0.55, segments: 10, rings: 6).transformed(fkTranslation(0, 9.6, 2.9))
         out.append(FKPartDef(id: "back-cloak-\(k)", slot: .back, name: "Cloak \(roman(k))", family: "cloak",
                              pieces: [piece(.chest, upper, .cloth), piece(.chest, lower, .cloth),
-                                      piece(.chest, collar, .cloth), piece(.chest, clasp, .accent)]))
+                                      piece(.chest, collar, .leather), piece(.chest, clasp, .accent)]))
     }
     for k in 0..<4 {
         let l = lerp(7.0, 10.0, k, 4)
@@ -434,16 +434,22 @@ private func makeBack() -> [FKPartDef] {
         let span = lerp(7.0, 14.0, k, 4)
         // Feathered wing: a fan of tapered blades from the shoulder blade.
         var wing = FKMesh()
-        for i in 0..<5 {
+        var bone = FKMesh()
+        let n = 7
+        for i in 0..<n {
             let fi = Float(i)
-            let len = span * (1.0 - 0.09 * fi)
-            let blade = fkBox(len, 0.28, 1.5 - 0.12 * fi).transformed(fkTranslation(len / 2, 0, 0))
-            wing.append(blade, transform: fkRotationZ(degrees: 12 + 14 * fi) * fkTranslation(0, 0, 0.35 * fi))
+            let len = span * (1.0 - 0.07 * fi)
+            let blade = fkTapered(1.5 + 0.1 * Float(k), 0.5, len).transformed(fkScale(1.0, 1.0, 0.18))
+                .transformed(fkRotationZ(degrees: -90)).transformed(fkTranslation(len / 2, 0, 0))
+            wing.append(blade, transform: fkRotationZ(degrees: 4 + 11.5 * fi) * fkTranslation(0, 0, 0.28 * fi))
         }
-        let right = wing.transformed(fkTranslation(1.4, 6.5, -3.6) * fkRotationY(degrees: 12))
-        let left = wing.transformed(fkRotationY(degrees: 180)).transformed(fkTranslation(-1.4, 6.5, -3.6) * fkRotationY(degrees: -12))
+        bone.append(fkCapsule(span * 0.95, 0.38).transformed(fkRotationZ(degrees: -90)).transformed(fkTranslation(span * 0.47, 0, 0.05)), transform: fkRotationZ(degrees: 4))
+        let right = wing.transformed(fkTranslation(1.4, 6.0, -3.6) * fkRotationY(degrees: 12))
+        let left = wing.transformed(fkRotationY(degrees: 180)).transformed(fkTranslation(-1.4, 6.0, -3.6) * fkRotationY(degrees: -12))
+        let rb = bone.transformed(fkTranslation(1.4, 6.0, -3.6) * fkRotationY(degrees: 12))
+        let lb = bone.transformed(fkRotationY(degrees: 180)).transformed(fkTranslation(-1.4, 6.0, -3.6) * fkRotationY(degrees: -12))
         out.append(FKPartDef(id: "back-wings-\(k)", slot: .back, name: "Wings \(roman(k))", family: "wings",
-                             pieces: [piece(.chest, right, .accent), piece(.chest, left, .accent)]))
+                             pieces: [piece(.chest, right, .cloth), piece(.chest, left, .cloth), piece(.chest, rb, .accent), piece(.chest, lb, .accent)]))
     }
     return out
 }

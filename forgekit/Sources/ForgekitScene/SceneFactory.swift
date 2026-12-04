@@ -173,7 +173,7 @@ public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: 
     case .legwear:
         lo = FKVec3(-9 * s, 0, -8 * s); hi = FKVec3(9 * s, 18 * s, 8 * s)
     case .mainHand, .offHand, .torso, .back:
-        lo = FKVec3(-15 * s, 6 * s, -10 * s); hi = FKVec3(15 * s, 30 * s, 10 * s)
+        lo = FKVec3(-13 * s, 8 * s, -8 * s); hi = FKVec3(13 * s, 26 * s, 8 * s)
     default:
         break
     }
