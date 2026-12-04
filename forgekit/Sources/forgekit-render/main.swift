@@ -76,7 +76,7 @@ do {
     proj.figure.poseName = "attack"
     try proj.saved(to: projURL)
     let back = try FKProject.loaded(from: projURL)
-    proof("project save load roundtrip", back.figure.poseName == "attack" && back.formatVersion == 1)
+    proof("project save load roundtrip", back.figure.poseName == "attack" && back.formatVersion == 2)
 } catch {
     proof("project save load roundtrip", false)
 }

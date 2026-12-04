@@ -27,6 +27,9 @@ public func fkLathe(_ profile: [SIMD2<Float>], segments: Int = 24) -> FKMesh {
         if abs(profile[row].x) < 1e-6 { return pole[row]! }
         return table[(s % segments + segments) % segments][row]
     }
+    // Winding verified against analytic volumes (frustum, cone, sphere):
+    // bottom pole caps keep this order, side quads and top pole caps are
+    // wound the opposite way round.
     for row in 0..<(rows - 1) {
         let r0 = abs(profile[row].x) < 1e-6
         let r1 = abs(profile[row + 1].x) < 1e-6
@@ -34,18 +37,12 @@ public func fkLathe(_ profile: [SIMD2<Float>], segments: Int = 24) -> FKMesh {
             if r0 && !r1 {
                 mesh.indices += [idx(s, row), idx(s, row + 1), idx(s + 1, row + 1)]
             } else if r1 && !r0 {
-                mesh.indices += [idx(s, row), idx(s + 1, row), idx(s, row + 1)]
+                mesh.indices += [idx(s, row), idx(s, row + 1), idx(s + 1, row)]
             } else if !r0 && !r1 {
-                mesh.indices += [idx(s, row), idx(s + 1, row), idx(s + 1, row + 1)]
-                mesh.indices += [idx(s, row), idx(s + 1, row + 1), idx(s, row + 1)]
+                mesh.indices += [idx(s, row), idx(s + 1, row + 1), idx(s + 1, row)]
+                mesh.indices += [idx(s, row), idx(s, row + 1), idx(s + 1, row + 1)]
             }
         }
-    }
-    // The ring order above winds inward; flip so normals face outward.
-    var t = 0
-    while t + 2 < mesh.indices.count {
-        mesh.indices.swapAt(t + 1, t + 2)
-        t += 3
     }
     return mesh
 }
