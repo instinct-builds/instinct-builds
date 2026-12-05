@@ -441,7 +441,7 @@ private func makeOffHand() -> [FKPartDef] {
         let body = fkLathe([SIMD2(0.0, 0.0), SIMD2(1.1, 0.3), SIMD2(1.5, 1.1), SIMD2(1.2, 2.0), SIMD2(0.5, 2.6), SIMD2(0.0, 2.8)], segments: 16)
             .transformed(fkScale(s, s, s * 0.55))
         let neck = fkBox(0.45 * s, 3.0 * s, 0.35 * s).transformed(fkTranslation(0, 4.1 * s, 0))
-        let stock = fkBox(0.5 * s, 1.0 * s, 0.4 * s).transformed(fkRotationZ(degrees: -18) * fkTranslation(0.2 * s, 5.8 * s, 0))
+        let stock = fkBox(0.5 * s, 1.0 * s, 0.4 * s).transformed(fkTranslation(0, 6.05 * s, 0) * fkRotationZ(degrees: -18))
         let f = fkTranslation(0, -5.6, 0.9) * fkRotationZ(degrees: -30)
         out.append(FKPartDef(id: "offhand-lute-\(k)", slot: .offHand, name: "Lute \(roman(k))", family: "lute",
                              pieces: [piece(b, body, .leather, f), piece(b, neck, .leather, f), piece(b, stock, .accent, f)]))
