@@ -291,7 +291,7 @@ private func makeTorsos() -> [FKPartDef] {
         out.append(FKPartDef(id: "torso-bare-\(k)", slot: .torso, name: "Bare chest \(name)", family: "bare",
                              pieces: [piece(.chest, body(bulk, 1.0), .skin), piece(.chest, strap, .leather)]))
         // Tabard: body with front and back cloth panels hanging from the shoulders
-        let tw = 3.4 * bulk, th = 6.5
+        let tw = 3.4 * bulk, th: Float = 6.5
         let tabOutline: [SIMD2<Float>] = [
             SIMD2(-tw / 2, 0), SIMD2(tw / 2, 0), SIMD2(tw / 2, -th),
             SIMD2(0, -th - 1.0), SIMD2(-tw / 2, -th),
