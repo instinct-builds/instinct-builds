@@ -391,6 +391,14 @@ private func makeMainHand() -> [FKPartDef] {
         let hm = fkBox(lerp(1.8, 3.0, k, n), 1.6, 1.6).transformed(fkTranslation(0, shaftL - 1.0, 0))
         out.append(FKPartDef(id: "mainhand-hammer-\(k)", slot: .mainHand, name: "Warhammer \(name)", family: "hammer",
                              pieces: [held(shaft, .leather, b), held(hm, .metal, b)]))
+        // Rapier: a thin thrusting blade with a swept cup guard.
+        let rl = lerp(6.5, 10.0, k, n)
+        let rblade = fkBox(0.22, rl, 0.22).transformed(fkTranslation(0, 2.1 + rl / 2, 0))
+        let rtip = fkCone(0.16, 0.9, segments: 6).transformed(fkTranslation(0, 2.1 + rl + 0.45, 0))
+        let cup = fkSphere(1.0, segments: 12, rings: 8).transformed(fkScale(1, 0.45, 1)).transformed(fkTranslation(0, 2.0, 0))
+        out.append(FKPartDef(id: "mainhand-rapier-\(k)", slot: .mainHand, name: "Rapier \(name)", family: "rapier",
+                             pieces: [held(grip, .leather, b), held(pommel, .metal, b), held(cup, .metal, b),
+                                      held(rblade, .metal, b), held(rtip, .metal, b)]))
     }
     for k in 0..<4 {
         let L = lerp(3.5, 5.5, k, 4)
@@ -615,6 +623,35 @@ private func makeBack() -> [FKPartDef] {
         out.append(FKPartDef(id: "back-hoodcloak-\(k)", slot: .back, name: "Hooded cloak \(roman(k))", family: "hoodcloak",
                              pieces: [piece(.chest, upper, .cloth), piece(.chest, lower, .cloth),
                                       piece(.chest, collar, .leather), piece(.chest, hood, .cloth)]))
+    }
+    for k in 0..<3 {
+        let w = lerp(3.0, 4.6, k, 3)
+        let h = lerp(4.5, 7.0, k, 3)
+        // Back banner: a pole with a crossbar and a swallowtail cloth panel.
+        let pole = fkCapsule(14.0, 0.35).transformed(fkTranslation(0, 12.0, -3.9))
+        let bar = fkCapsule(w + 1.2, 0.22).transformed(fkRotationZ(degrees: 90)).transformed(fkTranslation(0, 17.6, -3.9))
+        let outline: [SIMD2<Float>] = [
+            SIMD2(-w / 2, 0), SIMD2(w / 2, 0), SIMD2(w / 2, -h),
+            SIMD2(0, -h * 0.68), SIMD2(-w / 2, -h),
+        ]
+        let cloth = fkPanel(outline, 0.12).transformed(fkTranslation(0, 17.4, -3.85))
+        out.append(FKPartDef(id: "back-banner-\(k)", slot: .back, name: "Banner \(roman(k))", family: "banner",
+                             pieces: [piece(.chest, pole, .leather), piece(.chest, bar, .metal), piece(.chest, cloth, .cloth)]))
+    }
+    for k in 0..<3 {
+        let L = lerp(4.5, 6.5, k, 3)
+        // Quiver: a tilted tube with three arrows poking out of the top.
+        let tilt = fkTranslation(0, 7.6, -3.9) * fkRotationZ(degrees: -16)
+        let tube = fkTapered(1.15, 1.35, L, segments: 14).transformed(tilt)
+        var arrows = FKMesh()
+        for i in 0..<3 {
+            let dx = Float(i - 1) * 0.55
+            arrows.append(fkCapsule(3.0, 0.09).transformed(fkTranslation(dx, L / 2 + 1.6, 0)))
+            arrows.append(fkCone(0.16, 0.6, segments: 6).transformed(fkTranslation(dx, L / 2 + 3.2, 0)))
+        }
+        let arrowsT = arrows.transformed(tilt)
+        out.append(FKPartDef(id: "back-quiver-\(k)", slot: .back, name: "Quiver \(roman(k))", family: "quiver",
+                             pieces: [piece(.chest, tube, .leather), piece(.chest, arrowsT, .accent)]))
     }
     for k in 0..<3 {
         let len = lerp(8.0, 15.0, k, 3)
