@@ -164,7 +164,14 @@ public func fkGalleryScene(_ list: [FKFigureParams], columns: Int, aspect: Float
 /// for head and leg slots.
 public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: SCNScene, camera: SCNNode) {
     let scene = SCNScene()
-    let bb = fkAddFigure(params, to: scene) ?? (FKVec3(-20, 0, -20), FKVec3(20, 40, 20))
+    let built = fkBuildFigureDetail(params)
+    let container = SCNNode()
+    container.name = "figure"
+    for part in built.parts {
+        container.addChildNode(fkMeshNode(part.mesh, rgb: part.colorRGB, name: part.name))
+    }
+    scene.rootNode.addChildNode(container)
+    let bb = built.merged.boundingBox ?? (FKVec3(-20, 0, -20), FKVec3(20, 40, 20))
     let s = params.heightMM / 32
     var lo = bb.min, hi = bb.max
     switch slot {
@@ -172,11 +179,19 @@ public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: 
         lo = FKVec3(-8 * s, 22 * s, -8 * s); hi = FKVec3(8 * s, 38 * s, 8 * s)
     case .legwear:
         lo = FKVec3(-9 * s, 0, -8 * s); hi = FKVec3(9 * s, 18 * s, 8 * s)
-    case .mainHand, .offHand, .torso, .back:
+    case .torso, .back:
         lo = FKVec3(-13 * s, 8 * s, -8 * s); hi = FKVec3(13 * s, 26 * s, 8 * s)
-    default:
-        break
+    case .mainHand, .offHand:
+        if let sb = built.slotBounds[slot] {
+            // Frame the held item itself, with a little breathing room.
+            let pad: Float = 2.5 * s
+            lo = sb.min - FKVec3(pad, pad, pad)
+            hi = sb.max + FKVec3(pad, pad, pad)
+        } else {
+            lo = FKVec3(-13 * s, 8 * s, -8 * s); hi = FKVec3(13 * s, 26 * s, 8 * s)
+        }
     }
+
     let camera = fkFrameCamera(min: lo, max: hi, in: scene)
     fkAddLights(scene, size: CGFloat(simd_length(hi - lo) / 2), center: SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2))
     return (scene, camera)

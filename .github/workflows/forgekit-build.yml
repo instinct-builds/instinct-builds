@@ -53,7 +53,7 @@ jobs:
           swift build -c release --product forgekit
           BIN="$(swift build -c release --product forgekit --show-bin-path)/forgekit"
           mkdir -p out
-          for spec in parts: gallery: posing: export:open export:save; do
+          for spec in parts: gallery: posing: parts:import export:open export:save; do
             panel="${spec%%:*}"; show="${spec##*:}"
             tag="$panel${show:+-$show}"
             FORGEKIT_PANEL="$panel" FORGEKIT_DEMO=1 FORGEKIT_SHOW="$show" FORGEKIT_SNAPSHOT="$PWD/out/ui-$tag-inapp.png" "$BIN" > "out/ui-$tag.log" 2>&1 &

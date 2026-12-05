@@ -7,7 +7,7 @@ public struct FKFigureParams: Codable, Equatable {
     /// Body width multiplier (0.8 slim ... 1.3 burly).
     public var build: Float = 1.0
     public var skinRGB: [Float] = [0.87, 0.70, 0.58]
-    public var clothRGB: [Float] = [0.24, 0.30, 0.44]
+    public var clothRGB: [Float] = [0.42, 0.13, 0.15]
     public var leatherRGB: [Float] = [0.38, 0.26, 0.16]
     public var metalRGB: [Float] = [0.66, 0.68, 0.72]
     public var accentRGB: [Float] = [0.78, 0.60, 0.18]
@@ -127,6 +127,13 @@ private func bodyPieces(_ w: Float) -> [FKPartPiece] {
 /// skeleton pose and a base. Every part is generated from the primitives in
 /// this package. No third-party geometry anywhere.
 public func fkBuildFigure(_ p: FKFigureParams) -> (parts: [FKFigurePart], merged: FKMesh) {
+    let d = fkBuildFigureDetail(p)
+    return (d.parts, d.merged)
+}
+
+/// Same build, plus the world-space bounds of the pieces each slot added, so
+/// thumbnails can frame a held item instead of the whole figure.
+public func fkBuildFigureDetail(_ p: FKFigureParams) -> (parts: [FKFigurePart], merged: FKMesh, slotBounds: [FKSlot: (min: FKVec3, max: FKVec3)]) {
     let s = p.heightMM / 32
     let w = p.build
     let pose = fkPose(named: p.poseName)
@@ -134,11 +141,17 @@ public func fkBuildFigure(_ p: FKFigureParams) -> (parts: [FKFigurePart], merged
     let base = fkBase(id: p.baseID)
 
     var pieces = bodyPieces(w)
+    var slotRanges: [(FKSlot, Range<Int>)] = []
     for slot in FKSlot.allCases {
-        if let def = fkPart(id: p.partID(for: slot)) { pieces.append(contentsOf: def.pieces) }
+        if let def = fkPart(id: p.partID(for: slot)) {
+            let start = pieces.count
+            pieces.append(contentsOf: def.pieces)
+            slotRanges.append((slot, start..<pieces.count))
+        }
     }
 
     var placed: [(String, FKMesh, FKRole)] = []
+    var placedIndex: [Int] = []
     for (i, pc) in pieces.enumerated() {
         guard let bm = bones[pc.bone] else { continue }
         var local = pc.mesh
@@ -147,6 +160,7 @@ public func fkBuildFigure(_ p: FKFigureParams) -> (parts: [FKFigurePart], merged
             local = local.transformed(fkScale(w, 1, w))
         }
         placed.append(("\(pc.bone.rawValue)-\(i)", local.transformed(bm), pc.role))
+        placedIndex.append(i)
     }
 
     // Ground the body on the base, then lift for airborne poses.
@@ -165,5 +179,19 @@ public func fkBuildFigure(_ p: FKFigureParams) -> (parts: [FKFigurePart], merged
     }
     var merged = FKMesh()
     for part in parts { merged.append(part.mesh) }
-    return (parts, merged)
+
+    // Per-slot world bounds: parts[0] is the base, so placed[j] is parts[j+1].
+    var slotBounds: [FKSlot: (min: FKVec3, max: FKVec3)] = [:]
+    for (slot, range) in slotRanges {
+        var lo = FKVec3(1e9, 1e9, 1e9), hi = FKVec3(-1e9, -1e9, -1e9)
+        var found = false
+        for j in 0..<placed.count where range.contains(placedIndex[j]) {
+            guard let bb = parts[j + 1].mesh.boundingBox else { continue }
+            found = true
+            lo = simd_min(lo, bb.min)
+            hi = simd_max(hi, bb.max)
+        }
+        if found { slotBounds[slot] = (lo, hi) }
+    }
+    return (parts, merged, slotBounds)
 }
