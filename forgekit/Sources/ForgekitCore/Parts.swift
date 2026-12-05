@@ -453,8 +453,8 @@ private func makeMainHand() -> [FKPartDef] {
         // Scythe: a long shaft with a two-segment blade sweeping out near the top.
         let scL = lerp(9.0, 14.0, k, n)
         let scShaft = fkCapsule(scL, 0.4).transformed(fkTranslation(0, scL / 2 - 2.0, 0))
-        let scBlade1 = fkTapered(0.5, 0.3, 3.2).transformed(fkRotationZ(degrees: -55)).transformed(fkTranslation(1.1, scL - 2.0, 0))
-        let scBlade2 = fkTapered(0.3, 0.08, 3.0).transformed(fkRotationZ(degrees: -85)).transformed(fkTranslation(2.9, scL - 0.6, 0))
+        let scBlade1 = fkTapered(0.5, 0.3, 3.2).transformed(fkRotationZ(degrees: -55)).transformed(fkTranslation(1.45, scL - 1.3, 0))
+        let scBlade2 = fkTapered(0.3, 0.08, 3.0).transformed(fkRotationZ(degrees: -85)).transformed(fkTranslation(4.4, scL - 0.5, 0))
         out.append(FKPartDef(id: "mainhand-scythe-\(k)", slot: .mainHand, name: "Scythe \(name)", family: "scythe",
                              pieces: [held(scShaft, .leather, b), held(scBlade1, .metal, b), held(scBlade2, .metal, b)]))
     }
