@@ -88,17 +88,17 @@ private func makeHeads() -> [FKPartDef] {
     for k in 0..<3 {
         let s = elfShapes[k]
         var pcs = headPieces(s.0, s.1, s.2)
-        pcs.append(piece(.head, ear(-1, 3.1 * s.0, 2.0, 70), .skin))
-        pcs.append(piece(.head, ear(1, 3.1 * s.0, 2.0, 70), .skin))
+        pcs.append(piece(.head, ear(-1, 3.1 * s.0, 2.6, 78), .skin))
+        pcs.append(piece(.head, ear(1, 3.1 * s.0, 2.6, 78), .skin))
         out.append(FKPartDef(id: "head-elf-\(k)", slot: .head, name: "Elf \(roman(k))", family: "elf", pieces: pcs))
     }
     let orcShapes: [(Float, Float, Float)] = [(1.18, 1.02, 1.10), (1.10, 1.00, 0.98), (1.12, 1.12, 1.12)]
     for k in 0..<3 {
         let s = orcShapes[k]
         var pcs = headPieces(s.0, s.1, s.2)
-        let jaw = fkBox(2.4, 1.3, 1.6).transformed(fkTranslation(0, 1.0, 1.3))
-        let tuskL = fkCone(0.25, 1.0).transformed(fkTranslation(-0.85, 1.9, 1.9))
-        let tuskR = fkCone(0.25, 1.0).transformed(fkTranslation(0.85, 1.9, 1.9))
+        let jaw = fkBox(2.6, 1.2, 1.6).transformed(fkTranslation(0, 0.9, 2.2))
+        let tuskL = fkCone(0.28, 1.2).transformed(fkTranslation(-0.9, 1.6, 3.2))
+        let tuskR = fkCone(0.28, 1.2).transformed(fkTranslation(0.9, 1.6, 3.2))
         pcs.append(piece(.head, jaw, .skin))
         pcs.append(piece(.head, tuskL, .metal))
         pcs.append(piece(.head, tuskR, .metal))
@@ -119,9 +119,9 @@ private func makeHeads() -> [FKPartDef] {
         let s = beardShapes[k]
         let len = lerp(1.8, 4.2, k, 4)
         var pcs = headPieces(s.0, s.1, s.2)
-        let beard = fkTapered(0.5, 1.9, len, segments: 12).transformed(fkScale(1, 1, 0.55))
-            .transformed(fkTranslation(0, 1.5 - len / 2, 1.7))
-        let mous = fkBox(1.5, 0.35, 0.5).transformed(fkTranslation(0, 2.05, 2.85))
+        let beard = fkTapered(0.5, 1.9, len, segments: 12).transformed(fkScale(1, 1, 0.6))
+            .transformed(fkTranslation(0, 1.9 - len / 2, 2.3))
+        let mous = fkBox(1.5, 0.35, 0.5).transformed(fkTranslation(0, 2.05, 3.0))
         pcs.append(piece(.head, beard, .hair))
         pcs.append(piece(.head, mous, .hair))
         out.append(FKPartDef(id: "head-beard-\(k)", slot: .head, name: "Bearded \(roman(k))", family: "beard", pieces: pcs))
