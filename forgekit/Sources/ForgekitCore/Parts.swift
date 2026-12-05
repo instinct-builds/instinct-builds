@@ -336,6 +336,32 @@ private func makeMainHand() -> [FKPartDef] {
         out.append(FKPartDef(id: "mainhand-hammer-\(k)", slot: .mainHand, name: "Warhammer \(name)", family: "hammer",
                              pieces: [held(shaft, .leather, b), held(hm, .metal, b)]))
     }
+    for k in 0..<4 {
+        let L = lerp(3.5, 5.5, k, 4)
+        // Simple longbow: grip, two limbs and a string held just behind them.
+        let grip = fkCapsule(2.2, 0.30)
+        var limbs = fkTapered(0.26, 0.10, L).transformed(fkTranslation(0, 1.0 + L / 2, 0))
+        limbs.append(fkTapered(0.10, 0.26, L).transformed(fkTranslation(0, -1.0 - L / 2, 0)))
+        let tipY = 1.0 + L
+        let string = fkBox(0.06, 2 * tipY, 0.06).transformed(fkTranslation(0, 0, -0.55))
+        var con = fkBox(0.06, 0.06, 0.56).transformed(fkTranslation(0, tipY, -0.27))
+        con.append(fkBox(0.06, 0.06, 0.56).transformed(fkTranslation(0, -tipY, -0.27)))
+        out.append(FKPartDef(id: "mainhand-bow-\(k)", slot: .mainHand, name: "Longbow \(roman(k))", family: "bow",
+                             pieces: [held(grip, .leather, b), held(limbs, .leather, b),
+                                      held(string, .metal, b), held(con, .metal, b)]))
+    }
+    for k in 0..<4 {
+        let L = lerp(4.0, 6.5, k, 4)
+        let W = lerp(2.6, 4.2, k, 4)
+        // Crossbow: stock, a horizontal prod at the front, and a string.
+        let stock = fkBox(0.5, L, 0.6).transformed(fkTranslation(0, L / 2 - 1.2, 0))
+        let prodR = fkTapered(0.20, 0.08, W).transformed(fkRotationZ(degrees: -90)).transformed(fkTranslation(W / 2, L - 1.4, 0))
+        let prodL = fkTapered(0.20, 0.08, W).transformed(fkRotationZ(degrees: 90)).transformed(fkTranslation(-W / 2, L - 1.4, 0))
+        let string = fkBox(2 * W * 0.92, 0.05, 0.05).transformed(fkTranslation(0, L - 1.4, -0.5))
+        out.append(FKPartDef(id: "mainhand-xbow-\(k)", slot: .mainHand, name: "Crossbow \(roman(k))", family: "xbow",
+                             pieces: [held(stock, .leather, b), held(prodR, .metal, b),
+                                      held(prodL, .metal, b), held(string, .metal, b)]))
+    }
     return out
 }
 
@@ -391,6 +417,34 @@ private func makeOffHand() -> [FKPartDef] {
         let ring = fkTorus(r * 1.25, 0.15, segments: 16, tubeSegments: 6).transformed(fkTranslation(0, -5.9, 0.4) * fkRotationX(degrees: 70))
         out.append(FKPartDef(id: "offhand-orb-\(k)", slot: .offHand, name: "Orb \(roman(k))", family: "orb",
                              pieces: [piece(b, orb, .accent), piece(b, ring, .metal)]))
+    }
+    for k in 0..<4 {
+        let w = lerp(2.6, 3.8, k, 4)
+        let h = lerp(5.5, 8.5, k, 4)
+        let c: Float = 0.5
+        // Tower shield: a tall panel with chamfered corners and a boss.
+        let outline: [SIMD2<Float>] = [
+            SIMD2(-w / 2 + c, -h / 2), SIMD2(w / 2 - c, -h / 2),
+            SIMD2(w / 2, -h / 2 + c), SIMD2(w / 2, h / 2 - c),
+            SIMD2(w / 2 - c, h / 2), SIMD2(-w / 2 + c, h / 2),
+            SIMD2(-w / 2, h / 2 - c), SIMD2(-w / 2, -h / 2 + c),
+        ]
+        let face = fkPanel(outline, 0.35)
+        let mount = fkTranslation(-2.4, -3.0, 0) * fkRotationY(degrees: -90)
+        let boss = fkSphere(0.6, segments: 10, rings: 6).transformed(fkTranslation(-2.65, -3.0, 0))
+        out.append(FKPartDef(id: "offhand-tower-\(k)", slot: .offHand, name: "Tower shield \(roman(k))", family: "tower",
+                             pieces: [piece(b, face, .metal, mount), piece(b, boss, .accent)]))
+    }
+    for k in 0..<3 {
+        let s = lerp(0.85, 1.25, k, 3)
+        // Lute: a lathed teardrop body, neck and headstock, held angled.
+        let body = fkLathe([SIMD2(0.0, 0.0), SIMD2(1.1, 0.3), SIMD2(1.5, 1.1), SIMD2(1.2, 2.0), SIMD2(0.5, 2.6), SIMD2(0.0, 2.8)], segments: 16)
+            .transformed(fkScale(s, s, s * 0.55))
+        let neck = fkBox(0.45 * s, 3.0 * s, 0.35 * s).transformed(fkTranslation(0, 4.1 * s, 0))
+        let stock = fkBox(0.5 * s, 1.0 * s, 0.4 * s).transformed(fkRotationZ(degrees: -18) * fkTranslation(0.2 * s, 5.8 * s, 0))
+        let f = fkTranslation(0, -5.6, 0.9) * fkRotationZ(degrees: -30)
+        out.append(FKPartDef(id: "offhand-lute-\(k)", slot: .offHand, name: "Lute \(roman(k))", family: "lute",
+                             pieces: [piece(b, body, .leather, f), piece(b, neck, .leather, f), piece(b, stock, .accent, f)]))
     }
     return out
 }
