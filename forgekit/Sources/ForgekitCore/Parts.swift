@@ -70,6 +70,62 @@ private func makeHeads() -> [FKPartDef] {
         ]
         out.append(FKPartDef(id: "head-\(i)", slot: .head, name: "\(s.0) head", family: "head", pieces: pcs))
     }
+    // Fantasy folk: elves, orcs, goblins and bearded heads, all built from
+    // the standard head with added pieces.
+    func headPieces(_ sx: Float, _ sy: Float, _ sz: Float) -> [FKPartPiece] {
+        let r: Float = 3.1
+        let skull = fkSphere(r).transformed(fkTranslation(0, 2.8 * sy, 0) * fkScale(sx, sy, sz))
+        let nose = fkBox(0.7, 0.9, 0.8).transformed(fkTranslation(0, 2.6 * sy, r * sz * 0.98))
+        let eyeL = fkSphere(0.38, segments: 10, rings: 6).transformed(fkTranslation(-1.0 * sx, 3.1 * sy, r * sz * 0.9))
+        let eyeR = fkSphere(0.38, segments: 10, rings: 6).transformed(fkTranslation(1.0 * sx, 3.1 * sy, r * sz * 0.9))
+        return [piece(.head, skull, .skin), piece(.head, nose, .skin),
+                piece(.head, eyeL, .eye), piece(.head, eyeR, .eye)]
+    }
+    func ear(_ side: Float, _ x: Float, _ len: Float, _ tilt: Float) -> FKMesh {
+        fkCone(0.45, len).transformed(fkTranslation(side * x, 3.4, 0) * fkRotationZ(degrees: -side * tilt))
+    }
+    let elfShapes: [(Float, Float, Float)] = [(1.00, 1.00, 1.00), (0.92, 1.18, 0.96), (0.90, 1.12, 1.00)]
+    for k in 0..<3 {
+        let s = elfShapes[k]
+        var pcs = headPieces(s.0, s.1, s.2)
+        pcs.append(piece(.head, ear(-1, 3.1 * s.0, 2.0, 70), .skin))
+        pcs.append(piece(.head, ear(1, 3.1 * s.0, 2.0, 70), .skin))
+        out.append(FKPartDef(id: "head-elf-\(k)", slot: .head, name: "Elf \(roman(k))", family: "elf", pieces: pcs))
+    }
+    let orcShapes: [(Float, Float, Float)] = [(1.18, 1.02, 1.10), (1.10, 1.00, 0.98), (1.12, 1.12, 1.12)]
+    for k in 0..<3 {
+        let s = orcShapes[k]
+        var pcs = headPieces(s.0, s.1, s.2)
+        let jaw = fkBox(2.4, 1.3, 1.6).transformed(fkTranslation(0, 1.0, 1.3))
+        let tuskL = fkCone(0.25, 1.0).transformed(fkTranslation(-0.85, 1.9, 1.9))
+        let tuskR = fkCone(0.25, 1.0).transformed(fkTranslation(0.85, 1.9, 1.9))
+        pcs.append(piece(.head, jaw, .skin))
+        pcs.append(piece(.head, tuskL, .metal))
+        pcs.append(piece(.head, tuskR, .metal))
+        out.append(FKPartDef(id: "head-orc-\(k)", slot: .head, name: "Orc \(roman(k))", family: "orc", pieces: pcs))
+    }
+    let goblinShapes: [(Float, Float, Float)] = [(0.88, 0.88, 0.88), (0.86, 1.06, 0.92), (0.88, 0.95, 0.95)]
+    for k in 0..<3 {
+        let s = goblinShapes[k]
+        var pcs = headPieces(s.0, s.1, s.2)
+        let bigNose = fkBox(0.6, 0.7, 1.8).transformed(fkTranslation(0, 2.3 * s.1, 3.3 * s.2))
+        pcs.append(piece(.head, bigNose, .skin))
+        pcs.append(piece(.head, ear(-1, 3.0 * s.0, 2.8, 76), .skin))
+        pcs.append(piece(.head, ear(1, 3.0 * s.0, 2.8, 76), .skin))
+        out.append(FKPartDef(id: "head-goblin-\(k)", slot: .head, name: "Goblin \(roman(k))", family: "goblin", pieces: pcs))
+    }
+    let beardShapes: [(Float, Float, Float)] = [(1.00, 1.00, 1.00), (1.14, 0.94, 1.04), (0.90, 1.12, 1.00), (1.18, 1.02, 1.10)]
+    for k in 0..<4 {
+        let s = beardShapes[k]
+        let len = lerp(1.8, 4.2, k, 4)
+        var pcs = headPieces(s.0, s.1, s.2)
+        let beard = fkTapered(0.5, 1.9, len, segments: 12).transformed(fkScale(1, 1, 0.55))
+            .transformed(fkTranslation(0, 1.5 - len / 2, 1.7))
+        let mous = fkBox(1.5, 0.35, 0.5).transformed(fkTranslation(0, 2.05, 2.85))
+        pcs.append(piece(.head, beard, .hair))
+        pcs.append(piece(.head, mous, .hair))
+        out.append(FKPartDef(id: "head-beard-\(k)", slot: .head, name: "Bearded \(roman(k))", family: "beard", pieces: pcs))
+    }
     return out
 }
 
