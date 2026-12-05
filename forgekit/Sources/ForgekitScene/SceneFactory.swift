@@ -164,6 +164,28 @@ public func fkGalleryScene(_ list: [FKFigureParams], columns: Int, aspect: Float
 /// for head and leg slots.
 public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: SCNScene, camera: SCNNode) {
     let scene = SCNScene()
+    // Held items read best on their own: frame the part pieces directly
+    // instead of the whole figure with the item small in its hand.
+    if slot == .mainHand || slot == .offHand, let def = fkPart(id: params.partID(for: slot)), !def.pieces.isEmpty {
+        var plo = FKVec3(1e9, 1e9, 1e9), phi = FKVec3(-1e9, -1e9, -1e9)
+        var any = false
+        for pc in def.pieces {
+            scene.rootNode.addChildNode(fkMeshNode(pc.mesh, rgb: params.color(for: pc.role), name: "thumb-piece"))
+            if let bb = pc.mesh.boundingBox {
+                any = true
+                plo = simd_min(plo, bb.min)
+                phi = simd_max(phi, bb.max)
+            }
+        }
+        if any {
+            let pad: Float = 1.5
+            plo -= FKVec3(pad, pad, pad)
+            phi += FKVec3(pad, pad, pad)
+            let camera = fkFrameCamera(min: plo, max: phi, in: scene)
+            fkAddLights(scene, size: CGFloat(simd_length(phi - plo) / 2), center: SCNVector3((plo.x + phi.x) / 2, (plo.y + phi.y) / 2, (plo.z + phi.z) / 2))
+            return (scene, camera)
+        }
+    }
     let built = fkBuildFigureDetail(params)
     let container = SCNNode()
     container.name = "figure"
@@ -182,14 +204,8 @@ public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: 
     case .torso, .back:
         lo = FKVec3(-13 * s, 8 * s, -8 * s); hi = FKVec3(13 * s, 26 * s, 8 * s)
     case .mainHand, .offHand:
-        if let sb = built.slotBounds[slot] {
-            // Frame the held item itself, with a little breathing room.
-            let pad: Float = 2.5 * s
-            lo = sb.min - FKVec3(pad, pad, pad)
-            hi = sb.max + FKVec3(pad, pad, pad)
-        } else {
-            lo = FKVec3(-13 * s, 8 * s, -8 * s); hi = FKVec3(13 * s, 26 * s, 8 * s)
-        }
+        // Only reachable for an empty slot (e.g. Empty hand): show the torso.
+        lo = FKVec3(-13 * s, 8 * s, -8 * s); hi = FKVec3(13 * s, 26 * s, 8 * s)
     }
 
     let camera = fkFrameCamera(min: lo, max: hi, in: scene)
