@@ -639,21 +639,6 @@ private func makeBack() -> [FKPartDef] {
                              pieces: [piece(.chest, pole, .leather), piece(.chest, bar, .metal), piece(.chest, cloth, .cloth)]))
     }
     for k in 0..<3 {
-        let L = lerp(4.5, 6.5, k, 3)
-        // Quiver: a tilted tube with three arrows poking out of the top.
-        let tilt = fkTranslation(0, 7.6, -3.9) * fkRotationZ(degrees: -16)
-        let tube = fkTapered(1.15, 1.35, L, segments: 14).transformed(tilt)
-        var arrows = FKMesh()
-        for i in 0..<3 {
-            let dx = Float(i - 1) * 0.55
-            arrows.append(fkCapsule(3.0, 0.09).transformed(fkTranslation(dx, L / 2 + 1.6, 0)))
-            arrows.append(fkCone(0.16, 0.6, segments: 6).transformed(fkTranslation(dx, L / 2 + 3.2, 0)))
-        }
-        let arrowsT = arrows.transformed(tilt)
-        out.append(FKPartDef(id: "back-quiver-\(k)", slot: .back, name: "Quiver \(roman(k))", family: "quiver",
-                             pieces: [piece(.chest, tube, .leather), piece(.chest, arrowsT, .accent)]))
-    }
-    for k in 0..<3 {
         let len = lerp(8.0, 15.0, k, 3)
         // Deep hood worn up over the head, with a short cape.
         let capeLen = len * 0.8
