@@ -178,6 +178,16 @@ private func makeHair() -> [FKPartDef] {
         let t2 = tuft.transformed(fkTranslation(2.4 * f, 3.4, 1.8))
         out.append(FKPartDef(id: "hair-shag-\(k)", slot: .hair, name: "Shaggy \(name)", family: "shaggy",
                              pieces: [piece(.head, cap, .hair), piece(.head, t1, .hair), piece(.head, t2, .hair)]))
+        // Spiky: cap with a ring of short spikes tilted outward over the crown
+        var spikyPieces: [FKPartPiece] = [piece(.head, cap, .hair)]
+        for j in 0..<6 {
+            let a = Float(j) / 6 * 2 * .pi
+            let spike = fkCone(0.45 * f, 1.7 * f, segments: 6).transformed(
+                fkTranslation(1.6 * f * sinf(a), 5.6, 1.6 * f * cosf(a))
+                    * fkRotationX(degrees: 25 * cosf(a)) * fkRotationZ(degrees: -25 * sinf(a)))
+            spikyPieces.append(piece(.head, spike, .hair))
+        }
+        out.append(FKPartDef(id: "hair-spiky-\(k)", slot: .hair, name: "Spiky \(name)", family: "spiky", pieces: spikyPieces))
     }
     return out
 }
@@ -280,6 +290,31 @@ private func makeTorsos() -> [FKPartDef] {
             .transformed(fkTranslation(0, 6.0, 0) * fkRotationZ(degrees: 20 + 3 * Float(k)))
         out.append(FKPartDef(id: "torso-bare-\(k)", slot: .torso, name: "Bare chest \(name)", family: "bare",
                              pieces: [piece(.chest, body(bulk, 1.0), .skin), piece(.chest, strap, .leather)]))
+        // Tabard: body with front and back cloth panels hanging from the shoulders
+        let tw = 3.4 * bulk, th = 6.5
+        let tabOutline: [SIMD2<Float>] = [
+            SIMD2(-tw / 2, 0), SIMD2(tw / 2, 0), SIMD2(tw / 2, -th),
+            SIMD2(0, -th - 1.0), SIMD2(-tw / 2, -th),
+        ]
+        let tabFront = fkPanel(tabOutline, 0.14).transformed(fkTranslation(0, 7.8, 3.6 * bulk))
+        let tabBack = fkPanel(tabOutline, 0.14).transformed(fkTranslation(0, 7.8, -3.6 * bulk))
+        out.append(FKPartDef(id: "torso-tabard-\(k)", slot: .torso, name: "Tabard \(name)", family: "tabard",
+                             pieces: [piece(.chest, body(bulk, 1.0), .cloth), piece(.chest, tabFront, .accent),
+                                      piece(.chest, tabBack, .accent), piece(.chest, belt, .leather)]))
+        // Spiked plate: plate armor with spikes on the pauldrons
+        var spikePieces: [FKPartPiece] = [piece(.chest, body(bulk * 1.08, 1.12), .metal),
+                                          piece(.chest, pl, .metal), piece(.chest, pr, .metal),
+                                          piece(.chest, belt, .leather)]
+        for side in [-1.0, 1.0] as [Float] {
+            for j in 0..<3 {
+                let dx = (Float(j) - 1) * 1.1
+                let spike = fkCone(0.4, 1.8, segments: 6).transformed(
+                    fkTranslation(side * (4.8 * bulk) + dx, 10.6, 0) * fkRotationZ(degrees: -12 * side))
+                spikePieces.append(piece(.chest, spike, .accent))
+            }
+        }
+        out.append(FKPartDef(id: "torso-spike-\(k)", slot: .torso, name: "Spiked plate \(name)", family: "spike",
+                             pieces: spikePieces))
     }
     return out
 }
