@@ -236,10 +236,13 @@ private func makeHeadgear() -> [FKPartDef] {
         let gem = fkSphere(0.5 * f, segments: 8, rings: 6).transformed(fkTranslation(0, 4.1, 3.2))
         out.append(FKPartDef(id: "headgear-circlet-\(k)", slot: .headgear, name: "Circlet \(name)", family: "circlet",
                              pieces: [piece(.head, circ, .metal), piece(.head, gem, .accent)]))
-        // Plumed helm: a helm with a tapered crest plume.
-        let plume = fkTapered(0.7 * f, 0.15, 3.5 * f).transformed(fkRotationX(degrees: -18)).transformed(fkTranslation(0, 6.2, -0.8))
+        // Plumed helm: a helm with a fan of three tapered crest plumes.
+        let plumeC = fkTapered(0.8 * f, 0.2, 4.0 * f).transformed(fkRotationX(degrees: -18)).transformed(fkTranslation(0, 6.6, -0.8))
+        let plumeL = fkTapered(0.6 * f, 0.15, 3.2 * f).transformed(fkRotationX(degrees: -18) * fkRotationZ(degrees: 22)).transformed(fkTranslation(-0.7, 6.2, -0.9))
+        let plumeR = fkTapered(0.6 * f, 0.15, 3.2 * f).transformed(fkRotationX(degrees: -18) * fkRotationZ(degrees: -22)).transformed(fkTranslation(0.7, 6.2, -0.9))
         out.append(FKPartDef(id: "headgear-plume-\(k)", slot: .headgear, name: "Plumed helm \(name)", family: "plume",
-                             pieces: [piece(.head, dome, .metal), piece(.head, bar, .metal), piece(.head, plume, .accent)]))
+                             pieces: [piece(.head, dome, .metal), piece(.head, bar, .metal),
+                                      piece(.head, plumeC, .accent), piece(.head, plumeL, .accent), piece(.head, plumeR, .accent)]))
     }
     return out
 }
@@ -447,12 +450,13 @@ private func makeMainHand() -> [FKPartDef] {
         out.append(FKPartDef(id: "mainhand-greatsword-\(k)", slot: .mainHand, name: "Greatsword \(name)", family: "greatsword",
                              pieces: [held(ggrip, .leather, b), held(pommel, .metal, b), held(gguard, .metal, b),
                                       held(gblade, .metal, b), held(gtip, .metal, b)]))
-        // Scythe: a long shaft with a tapered blade sweeping out near the top.
+        // Scythe: a long shaft with a two-segment blade sweeping out near the top.
         let scL = lerp(9.0, 14.0, k, n)
         let scShaft = fkCapsule(scL, 0.4).transformed(fkTranslation(0, scL / 2 - 2.0, 0))
-        let scBlade = fkTapered(0.5, 0.12, 5.5).transformed(fkRotationZ(degrees: -65)).transformed(fkTranslation(1.8, scL - 2.6, 0))
+        let scBlade1 = fkTapered(0.5, 0.3, 3.2).transformed(fkRotationZ(degrees: -55)).transformed(fkTranslation(1.1, scL - 2.0, 0))
+        let scBlade2 = fkTapered(0.3, 0.08, 3.0).transformed(fkRotationZ(degrees: -85)).transformed(fkTranslation(2.9, scL - 0.6, 0))
         out.append(FKPartDef(id: "mainhand-scythe-\(k)", slot: .mainHand, name: "Scythe \(name)", family: "scythe",
-                             pieces: [held(scShaft, .leather, b), held(scBlade, .metal, b)]))
+                             pieces: [held(scShaft, .leather, b), held(scBlade1, .metal, b), held(scBlade2, .metal, b)]))
     }
     for k in 0..<4 {
         let L = lerp(3.5, 5.5, k, 4)
@@ -494,8 +498,10 @@ private func makeOffHand() -> [FKPartDef] {
         let r = lerp(2.8, 6.0, k, 6)
         let disc = fkDisc(r, 0.7, segments: 24)
         let boss = fkSphere(r * 0.28, segments: 10, rings: 6).transformed(fkTranslation(0, 0.5, 0))
+        let rim = fkTorus(r, 0.28, segments: 28, tubeSegments: 8)
         out.append(FKPartDef(id: "offhand-round-\(k)", slot: .offHand, name: "Round shield \(roman(k))", family: "round",
-                             pieces: [piece(b, disc, .leather, faceOut), piece(b, boss, .metal, faceOut)]))
+                             pieces: [piece(b, disc, .leather, faceOut), piece(b, boss, .metal, faceOut),
+                                      piece(b, rim, .metal, faceOut)]))
     }
     for k in 0..<6 {
         let w = lerp(2.2, 3.4, k, 6)

@@ -277,7 +277,7 @@ for (i, c) in combos.enumerated() {
     partSheet.append(pp)
 }
 renderPNG(fkGalleryScene(partSheet, columns: 4), size: CGSize(width: 1800, height: 900), name: "forgekit-parts-sheet")
-for id in ["mainhand-sword-2", "offhand-kite-2", "headgear-crown-2", "hair-braid-1", "back-wings-2", "back-cloak-3", "torso-plate-2", "legwear-greaves-2", "back-memwing-2", "back-deephood-1", "back-hoodcloak-2", "mainhand-bow-2", "mainhand-xbow-2", "offhand-tower-2", "offhand-lute-1", "head-elf-1", "head-orc-1", "head-beard-2", "mainhand-rapier-2", "back-banner-1", "back-quiver-1", "torso-tabard-2", "torso-spike-2", "hair-spiky-1", "mainhand-greatsword-2", "mainhand-scythe-2", "headgear-plume-2"] {
+for id in ["mainhand-sword-2", "offhand-kite-2", "headgear-crown-2", "hair-braid-1", "back-wings-2", "back-cloak-3", "torso-plate-2", "legwear-greaves-2", "back-memwing-2", "back-deephood-1", "back-hoodcloak-2", "mainhand-bow-2", "mainhand-xbow-2", "offhand-tower-2", "offhand-lute-1", "head-elf-1", "head-orc-1", "head-beard-2", "mainhand-rapier-2", "back-banner-1", "back-quiver-1", "torso-tabard-2", "torso-spike-2", "hair-spiky-1", "mainhand-greatsword-2", "mainhand-scythe-2", "headgear-plume-2", "offhand-round-2"] {
     guard let def = fkPart(id: id) else { proof("thumb part exists \(id)", false); continue }
     var tp = FKFigureParams()
     tp.setPart(id, for: def.slot)
