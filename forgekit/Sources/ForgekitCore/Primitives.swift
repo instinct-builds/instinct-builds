@@ -66,6 +66,41 @@ public func fkBox(_ sx: Float, _ sy: Float, _ sz: Float) -> FKMesh {
     return m
 }
 
+/// A flat closed panel: a polygon outline in the XY plane extruded through
+/// `thickness` along Z. The outline order is normalized to counter-clockwise
+/// so the faces wind outward. Used for wing membranes.
+public func fkPanel(_ outline: [SIMD2<Float>], _ thickness: Float) -> FKMesh {
+    var m = FKMesh()
+    var pts = outline
+    guard pts.count >= 3 else { return m }
+    var area: Float = 0
+    for i in 0..<pts.count {
+        let a = pts[i], b = pts[(i + 1) % pts.count]
+        area += a.x * b.y - b.x * a.y
+    }
+    if area < 0 { pts.reverse() }
+    let n = pts.count
+    var cx: Float = 0, cy: Float = 0
+    for p in pts { cx += p.x; cy += p.y }
+    cx /= Float(n); cy /= Float(n)
+    let h = thickness / 2
+    let vb = UInt32(n), cf = UInt32(2 * n), cb = UInt32(2 * n + 1)
+    for p in pts { m.positions.append(FKVec3(p.x, p.y, h)) }
+    for p in pts { m.positions.append(FKVec3(p.x, p.y, -h)) }
+    m.positions.append(FKVec3(cx, cy, h))
+    m.positions.append(FKVec3(cx, cy, -h))
+    for i in 0..<n {
+        let j = (i + 1) % n
+        let fi = UInt32(i), fj = UInt32(j)
+        let bi = vb + UInt32(i), bj = vb + UInt32(j)
+        m.indices.append(contentsOf: [cf, fi, fj])     // front, +Z
+        m.indices.append(contentsOf: [cb, bj, bi])     // back, -Z
+        m.indices.append(contentsOf: [fi, bi, bj])     // wall
+        m.indices.append(contentsOf: [fi, bj, fj])
+    }
+    return m
+}
+
 /// Sphere from a lathed semicircle profile.
 public func fkSphere(_ radius: Float, segments: Int = 20, rings: Int = 14) -> FKMesh {
     var profile: [SIMD2<Float>] = [SIMD2<Float>(0, -radius)]

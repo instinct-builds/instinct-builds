@@ -451,6 +451,73 @@ private func makeBack() -> [FKPartDef] {
         out.append(FKPartDef(id: "back-wings-\(k)", slot: .back, name: "Wings \(roman(k))", family: "wings",
                              pieces: [piece(.chest, right, .cloth), piece(.chest, left, .cloth), piece(.chest, rb, .accent), piece(.chest, lb, .accent)]))
     }
+    for k in 0..<4 {
+        let span = lerp(9.0, 17.0, k, 4)
+        // Dragon wing: an arm and three finger struts with a thin scalloped
+        // membrane stretched between them.
+        let armLen = span * 0.40
+        let hand = SIMD2<Float>(armLen * 0.79, armLen * 0.62)
+        let fAng: [Float] = [8, -30, -66]
+        let fLen: [Float] = [0.66, 0.62, 0.55]
+        var tips: [SIMD2<Float>] = []
+        for i in 0..<3 {
+            let a = fAng[i] * .pi / 180
+            tips.append(hand + span * fLen[i] * SIMD2<Float>(cosf(a), sinf(a)))
+        }
+        var outline: [SIMD2<Float>] = [SIMD2<Float>(0, 0), hand]
+        for i in 0..<3 {
+            outline.append(tips[i])
+            if i < 2 {
+                let mid = (tips[i] + tips[i + 1]) / 2
+                outline.append(mid + (hand - mid) * 0.32)
+            }
+        }
+        let tail = (tips[2] + SIMD2<Float>(0, 0)) / 2
+        outline.append(tail + (hand - tail) * 0.20)
+        let membrane = fkPanel(outline, 0.14)
+        var struts = fkCapsule(armLen, 0.36).transformed(fkRotationZ(degrees: -52)).transformed(fkTranslation(hand.x / 2, hand.y / 2, 0))
+        for i in 0..<3 {
+            let a = fAng[i]
+            let l = span * fLen[i]
+            let mid = hand + SIMD2<Float>(cosf(a * .pi / 180), sinf(a * .pi / 180)) * (l / 2)
+            struts.append(fkCapsule(l, 0.22).transformed(fkRotationZ(degrees: a - 90)).transformed(fkTranslation(mid.x, mid.y, 0)))
+        }
+        struts.append(fkCone(0.30, 1.4, segments: 8).transformed(fkRotationZ(degrees: -25)).transformed(fkTranslation(hand.x, hand.y + 0.5, 0)))
+        let place = fkTranslation(1.4, 6.0, -3.6) * fkRotationY(degrees: 12)
+        let placeL = fkTranslation(-1.4, 6.0, -3.6) * fkRotationY(degrees: -12)
+        let mirror = fkRotationY(degrees: 180)
+        out.append(FKPartDef(id: "back-memwing-\(k)", slot: .back, name: "Dragon wings \(roman(k))", family: "memwing",
+                             pieces: [piece(.chest, membrane.transformed(place), .cloth),
+                                      piece(.chest, membrane.transformed(mirror).transformed(placeL), .cloth),
+                                      piece(.chest, struts.transformed(place), .leather),
+                                      piece(.chest, struts.transformed(mirror).transformed(placeL), .leather)]))
+    }
+    for k in 0..<3 {
+        let len = lerp(8.0, 15.0, k, 3)
+        // Cloak with the hood resting on the shoulders.
+        let upperLen = len * 0.45, lowerLen = len * 0.55
+        let upper = fkTapered(3.2 + 0.2 * Float(k), 4.2, upperLen).transformed(fkScale(1.0, 1.0, 0.16))
+            .transformed(fkTranslation(0, 9.0 - upperLen / 2, -3.6))
+        let lower = fkTapered(4.2, 5.6 + 0.25 * Float(k), lowerLen).transformed(fkScale(1.0, 1.0, 0.16))
+            .transformed(fkRotationX(degrees: -7) * fkTranslation(0, 9.0 - upperLen - lowerLen / 2, -3.8))
+        let collar = fkTorus(3.2, 0.6, segments: 18, tubeSegments: 6).transformed(fkTranslation(0, 10.0, -0.4))
+        let hood = fkSphere(1.8, segments: 14, rings: 10).transformed(fkScale(1.2, 0.75, 1.0)).transformed(fkTranslation(0, 10.7, -2.2))
+        out.append(FKPartDef(id: "back-hoodcloak-\(k)", slot: .back, name: "Hooded cloak \(roman(k))", family: "hoodcloak",
+                             pieces: [piece(.chest, upper, .cloth), piece(.chest, lower, .cloth),
+                                      piece(.chest, collar, .leather), piece(.chest, hood, .cloth)]))
+    }
+    for k in 0..<3 {
+        let len = lerp(8.0, 15.0, k, 3)
+        // Deep hood worn up over the head, with a short cape.
+        let capeLen = len * 0.8
+        let cape = fkTapered(3.4, 5.0 + 0.3 * Float(k), capeLen).transformed(fkScale(1.0, 1.0, 0.16))
+            .transformed(fkTranslation(0, 8.6 - capeLen / 2, -3.6))
+        let collar = fkTorus(3.3, 0.65, segments: 18, tubeSegments: 6).transformed(fkTranslation(0, 10.0, -0.3))
+        let hoodUp = fkSphere(3.8, segments: 16, rings: 12).transformed(fkScale(1.0, 1.05, 1.05)).transformed(fkTranslation(0, 3.7, -0.9))
+        out.append(FKPartDef(id: "back-deephood-\(k)", slot: .back, name: "Deep hood \(roman(k))", family: "deephood",
+                             pieces: [piece(.chest, cape, .cloth), piece(.chest, collar, .leather),
+                                      piece(.head, hoodUp, .cloth)]))
+    }
     return out
 }
 
