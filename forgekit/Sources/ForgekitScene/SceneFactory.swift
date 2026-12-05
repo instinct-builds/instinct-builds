@@ -209,8 +209,12 @@ public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: 
         lo = FKVec3(-8 * s, 22 * s, -8 * s); hi = FKVec3(8 * s, 38 * s, 8 * s)
     case .legwear:
         lo = FKVec3(-9 * s, 0, -8 * s); hi = FKVec3(9 * s, 18 * s, 8 * s)
-    case .torso, .back:
+    case .torso:
         lo = FKVec3(-13 * s, 8 * s, -8 * s); hi = FKVec3(13 * s, 26 * s, 8 * s)
+    case .back:
+        // Back items hide behind the torso from the front: show the figure's back.
+        container.eulerAngles.y = .pi
+        lo = FKVec3(-13 * s, 2 * s, -8 * s); hi = FKVec3(13 * s, 30 * s, 8 * s)
     case .mainHand, .offHand:
         // Only reachable for an empty slot (e.g. Empty hand): show the torso.
         lo = FKVec3(-13 * s, 8 * s, -8 * s); hi = FKVec3(13 * s, 26 * s, 8 * s)
