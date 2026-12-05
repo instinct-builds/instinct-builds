@@ -236,6 +236,10 @@ private func makeHeadgear() -> [FKPartDef] {
         let gem = fkSphere(0.5 * f, segments: 8, rings: 6).transformed(fkTranslation(0, 4.1, 3.2))
         out.append(FKPartDef(id: "headgear-circlet-\(k)", slot: .headgear, name: "Circlet \(name)", family: "circlet",
                              pieces: [piece(.head, circ, .metal), piece(.head, gem, .accent)]))
+        // Plumed helm: a helm with a tapered crest plume.
+        let plume = fkTapered(0.7 * f, 0.15, 3.5 * f).transformed(fkRotationX(degrees: -18)).transformed(fkTranslation(0, 6.2, -0.8))
+        out.append(FKPartDef(id: "headgear-plume-\(k)", slot: .headgear, name: "Plumed helm \(name)", family: "plume",
+                             pieces: [piece(.head, dome, .metal), piece(.head, bar, .metal), piece(.head, plume, .accent)]))
     }
     return out
 }
@@ -434,6 +438,21 @@ private func makeMainHand() -> [FKPartDef] {
         out.append(FKPartDef(id: "mainhand-rapier-\(k)", slot: .mainHand, name: "Rapier \(name)", family: "rapier",
                              pieces: [held(grip, .leather, b), held(pommel, .metal, b), held(cup, .metal, b),
                                       held(rblade, .metal, b), held(rtip, .metal, b)]))
+        // Greatsword: long two-handed grip, wide blade, broad crossguard.
+        let gl = lerp(9.0, 14.0, k, n)
+        let ggrip = fkCapsule(3.6, 0.5).transformed(fkTranslation(0, 0.9, 0))
+        let gguard = fkBox(4.4, 0.55, 0.8).transformed(fkTranslation(0, 2.7, 0))
+        let gblade = fkBox(1.1, gl, 0.22).transformed(fkTranslation(0, 3.0 + gl / 2, 0))
+        let gtip = fkCone(0.75, 1.6, segments: 4).transformed(fkTranslation(0, 3.0 + gl + 0.8, 0) * fkScale(1, 1, 0.3))
+        out.append(FKPartDef(id: "mainhand-greatsword-\(k)", slot: .mainHand, name: "Greatsword \(name)", family: "greatsword",
+                             pieces: [held(ggrip, .leather, b), held(pommel, .metal, b), held(gguard, .metal, b),
+                                      held(gblade, .metal, b), held(gtip, .metal, b)]))
+        // Scythe: a long shaft with a tapered blade sweeping out near the top.
+        let scL = lerp(9.0, 14.0, k, n)
+        let scShaft = fkCapsule(scL, 0.4).transformed(fkTranslation(0, scL / 2 - 2.0, 0))
+        let scBlade = fkTapered(0.5, 0.12, 5.5).transformed(fkRotationZ(degrees: -65)).transformed(fkTranslation(1.8, scL - 2.6, 0))
+        out.append(FKPartDef(id: "mainhand-scythe-\(k)", slot: .mainHand, name: "Scythe \(name)", family: "scythe",
+                             pieces: [held(scShaft, .leather, b), held(scBlade, .metal, b)]))
     }
     for k in 0..<4 {
         let L = lerp(3.5, 5.5, k, 4)

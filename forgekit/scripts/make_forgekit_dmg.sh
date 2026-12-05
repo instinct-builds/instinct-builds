@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 APP=FORGEKIT
 PRODUCT=forgekit
-VERSION=${VERSION:-0.4.4}
+VERSION=${VERSION:-0.4.5}
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 APP_DIR="$STAGE/$APP.app"

@@ -44,7 +44,7 @@ struct ContentView: View {
                 .padding(.horizontal, 10).padding(.vertical, 5)
             }
         }
-        .navigationTitle("FORGEKIT 0.4.4 (working title)")
+        .navigationTitle("FORGEKIT 0.4.5 (working title)")
         .onAppear {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
