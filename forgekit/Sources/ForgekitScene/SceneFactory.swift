@@ -164,6 +164,12 @@ public func fkGalleryScene(_ list: [FKFigureParams], columns: Int, aspect: Float
 /// for head and leg slots.
 public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: SCNScene, camera: SCNNode) {
     let scene = SCNScene()
+    // Head thumbnails show the head itself: no hair or headgear in the way.
+    var params = params
+    if slot == .head {
+        if fkPart(id: "hair-none") != nil { params.setPart("hair-none", for: .hair) }
+        if fkPart(id: "headgear-none") != nil { params.setPart("headgear-none", for: .headgear) }
+    }
     // Held items read best on their own: frame the part pieces directly
     // instead of the whole figure with the item small in its hand.
     if slot == .mainHand || slot == .offHand, let def = fkPart(id: params.partID(for: slot)), !def.pieces.isEmpty {
@@ -197,7 +203,9 @@ public func fkThumbnailScene(_ params: FKFigureParams, slot: FKSlot) -> (scene: 
     let s = params.heightMM / 32
     var lo = bb.min, hi = bb.max
     switch slot {
-    case .head, .hair, .headgear:
+    case .head:
+        lo = FKVec3(-8 * s, 19 * s, -8 * s); hi = FKVec3(8 * s, 38 * s, 8 * s)
+    case .hair, .headgear:
         lo = FKVec3(-8 * s, 22 * s, -8 * s); hi = FKVec3(8 * s, 38 * s, 8 * s)
     case .legwear:
         lo = FKVec3(-9 * s, 0, -8 * s); hi = FKVec3(9 * s, 18 * s, 8 * s)
